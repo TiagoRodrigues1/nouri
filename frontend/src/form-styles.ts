@@ -59,7 +59,7 @@ export const styles = stylex.create({
     gap: "12px",
   },
   dialogTitle: {
-    fontFamily: 'Georgia, "Times New Roman", serif', fontSize: 28, fontWeight: 400,
+     fontSize: 24, fontWeight: 700,
     paddingRight: "28px",
   },
   timeField: {

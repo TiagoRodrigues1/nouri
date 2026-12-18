@@ -46,9 +46,6 @@ export function RoutinesPage() {
           )}
         </div>
       </header>
-      <p {...stylex.props(pageStyles.intro)}>
-        Plan the exercises, sets, and reps of a routine once. Start it at the gym to log each set's weight and reps, and Progress follows every exercise.
-      </p>
       {workout.session && <ResumeBar session={workout.session} shell />}
       {!routines || query.isError ? (
         queryFallback(query, <RoutinesSkeleton />, styles.hint)
@@ -56,7 +53,7 @@ export function RoutinesPage() {
         <div {...stylex.props(pageStyles.empty)}>
           <Dumbbell size={28} />
           <p {...stylex.props(pageStyles.emptyTitle)}>No routines yet</p>
-          <p {...stylex.props(styles.hint)}>A routine is a workout you repeat, like a push day: its exercises, how many sets, and the reps to aim for.</p>
+          <p {...stylex.props(styles.hint)}>Save exercises, sets and reps for your next workout.</p>
           <Button asChild>
             <Link to="/workouts/routines/new"><Plus size={16} /> Create a routine</Link>
           </Button>
@@ -107,7 +104,7 @@ function RoutineCard({ routine, onStart }: { routine: Routine; onStart: () => vo
       <div {...stylex.props(pageStyles.cardBody)}>
         <div {...stylex.props(styles.routineTop)}>
           <div {...stylex.props(styles.routineText)}>
-            <Link to="/workouts/routines/$routineId" params={{ routineId: routine.id }} {...stylex.props(styles.routineName)}>{routine.name}</Link>
+            <h2 {...stylex.props(styles.routineName)}>{routine.name}</h2>
             <p {...stylex.props(styles.hint)}>{routine.exercises.length} {routine.exercises.length === 1 ? "exercise" : "exercises"} · {sets} {sets === 1 ? "set" : "sets"}</p>
             <p {...stylex.props(styles.routineExercises)}>{routine.exercises.map((exercise) => exercise.name).join(" · ")}</p>
           </div>

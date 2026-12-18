@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { Checkbox } from "./components/ui/checkbox";
 import { Label } from "./components/ui/label";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
+import { queryStatus } from "./query-status";
 import { styles as formStyles } from "./form-styles";
 import { colors } from "./theme.stylex";
 import { cardIds, defaultCards } from "../../src/dashboard/contract";
@@ -15,7 +15,6 @@ export const cardLabels: Record<CardId, { name: string; description: string }> =
   totals: { name: "Daily totals", description: "Energy, protein, carbs, and fat against your targets" },
   water: { name: "Water", description: "Log drinks and track your daily goal" },
   supplements: { name: "Supplements", description: "Tick off the supplements you take each day" },
-  mix: { name: "Energy mix", description: "How protein, carbs, and fat split your energy" },
   activity: { name: "Activity", description: "Workouts and movement for the day" },
   fasting: { name: "Fasting", description: "Time since your last food, or your eating window" },
   largest: { name: "Largest food", description: "The food that brought the most energy" },
@@ -24,21 +23,35 @@ export const cardLabels: Record<CardId, { name: string; description: string }> =
 
 // Cards stay undefined while the saved layout loads, so the defaults never flash before it.
 export function useDashboardCards() {
-  const queryClient = useQueryClient();
-
-  const query = useQuery({
+  return useQuery({
     queryKey: ["dashboard"],
     queryFn: () => getDashboard(),
   });
+}
+
+export function DashboardCardSettings({ onSaved }: { onSaved: () => void }) {
+  const layout = useDashboardCards();
+  const queryClient = useQueryClient();
 
   const mutation = useMutation({
     mutationFn: (cards: CardId[]) => saveDashboard({ cards }),
     onSuccess: (saved) => queryClient.setQueryData(["dashboard"], saved),
   });
 
-  const cards = query.isError ? defaultCards : query.data?.cards;
-
-  return { cards, mutation };
+  return (
+    <>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>Customize cards</h2>
+      <p {...stylex.props(formStyles.dialogDescription)}>Choose what appears on Today and use the arrows to change the order.</p>
+      {layout.data ? (
+        <CardsForm
+          cards={layout.data.cards}
+          pending={mutation.isPending}
+          error={mutation.error?.message ?? ""}
+          onSave={(cards) => mutation.mutate(cards, { onSuccess: onSaved })}
+        />
+      ) : queryStatus(layout, "Loading cards…")}
+    </>
+  );
 }
 
 type Draft = Array<{ id: CardId; shown: boolean }>;
@@ -48,31 +61,14 @@ function draftFrom(cards: CardId[]): Draft {
   return [...cards.map((id) => ({ id, shown: true })), ...cardIds.filter((id) => !cards.includes(id)).map((id) => ({ id, shown: false }))];
 }
 
-type DashboardCardsDialogProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+type CardsFormProps = {
   cards: CardId[];
   pending: boolean;
   error: string;
   onSave: (cards: CardId[]) => void;
 };
 
-export function DashboardCardsDialog({ open, onOpenChange, ...props }: DashboardCardsDialogProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Customize cards</DialogTitle>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
-          Choose the cards on My Day and the order they appear in.
-        </DialogDescription>
-        <CardsForm {...props} />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// Mounted only while the dialog is open, so each opening starts from the saved layout.
-function CardsForm({ cards, pending, error, onSave }: Omit<DashboardCardsDialogProps, "open" | "onOpenChange">) {
+function CardsForm({ cards, pending, error, onSave }: CardsFormProps) {
   const [draft, setDraft] = useState(() => draftFrom(cards));
   const rows = useRef(new Map<CardId, HTMLLIElement>());
   const previousPositions = useRef<Map<CardId, number> | null>(null);
@@ -156,7 +152,7 @@ function CardsForm({ cards, pending, error, onSave }: Omit<DashboardCardsDialogP
           {error}
         </p>
       )}
-      <div {...stylex.props(formStyles.dialogActions, styles.actions)}>
+      <div className="settings-actions">
         <Button type="button" variant="ghost" onClick={() => setDraft(draftFrom(defaultCards))}>
           Restore defaults
         </Button>
@@ -169,12 +165,12 @@ function CardsForm({ cards, pending, error, onSave }: Omit<DashboardCardsDialogP
 }
 
 const styles = stylex.create({
-  list: { listStyle: "none", margin: 0, padding: 0, borderWidth: 1, borderStyle: "solid", borderColor: colors.border, borderRadius: 8 },
+  list: { listStyle: "none", margin: 0, padding: 0 },
   row: {
     display: "flex",
     alignItems: "center",
     gap: 10,
-    padding: "8px 8px 8px 12px",
+    padding: "10px 0",
     borderTopWidth: { default: 1, ":first-child": 0 },
     borderTopStyle: "solid",
     borderTopColor: colors.border,
@@ -183,7 +179,6 @@ const styles = stylex.create({
   label: { flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 2, minWidth: 0, cursor: "pointer" },
   name: { fontSize: 14, fontWeight: 600 },
   hidden: { color: colors.mutedForeground },
-  description: { color: colors.mutedForeground, fontSize: 12 },
+  description: { color: colors.mutedForeground, fontSize: 12, lineHeight: 1.4, fontWeight: 400 },
   move: { width: 32, height: 32, color: colors.mutedForeground },
-  actions: { justifyContent: "space-between", marginTop: 16 },
 });

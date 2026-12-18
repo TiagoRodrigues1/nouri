@@ -1,10 +1,10 @@
 # Connected assistants
 
-The `Assistants` button in the sidebar's SETTINGS group, or `Assistants` under the command palette's settings, opens a dialog listing the MCP clients (Claude, ChatGPT) the person let in through Clerk's consent page (`frontend/src/assistants-dialog.tsx`, `src/assistants/assistants.ts`). Its description shows `$NOURI_BASE_URL/mcp`, the connector URL to add in the assistant.
+The `Assistants` button in Settings, or `Assistants` under the command palette's settings, opens a page listing the MCP clients (Claude, ChatGPT) the person let in through Clerk's consent page (`frontend/src/assistants-dialog.tsx`, `src/assistants/assistants.ts`). Its description shows `$NOURI_BASE_URL/mcp`, the connector URL to add in the assistant.
 
 A default run has no OAuth client (see [mcp.md](mcp.md)), so an assistant never connects for real. Entry points:
 
-1. **Empty state.** Open the dialog on a fresh run. It reads `No assistant is connected.`
+1. **Empty state.** Open the page on a fresh run. It reads `No assistant is connected.`
 2. **Listed assistants.** Nouri notes a client on its first `/mcp` call. To stand in for that call, insert rows into the run's own database container, then open the dialog (it reads the list afresh on every opening):
 
    ```sh

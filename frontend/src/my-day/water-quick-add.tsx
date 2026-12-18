@@ -1,8 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { styles } from "../my-day-styles";
-import { format } from "../lib/api";
 
 // Each size draws as the container it usually comes in, sized so the icons read small to large.
 const sizes = [
@@ -44,9 +42,6 @@ type WaterQuickAddProps = {
 };
 
 export function WaterQuickAdd({ preview, pending, onAim: aim, onAdd }: WaterQuickAddProps) {
-  // The latest tap. Its key restarts the drink and float animations on the tile that was tapped.
-  const [poured, setPoured] = useState<{ volumeMl: number; key: number } | null>(null);
-
   return (
     <div {...stylex.props(styles.waterSizes)}>
       {sizes.map((size) => (
@@ -57,33 +52,26 @@ export function WaterQuickAdd({ preview, pending, onAim: aim, onAdd }: WaterQuic
           {...stylex.props(styles.waterSize)}
           aria-label={`Log ${size.volumeMl} ml of water`}
           disabled={pending}
-          onPointerEnter={() => aim(size.volumeMl)}
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") aim(size.volumeMl); }}
           onPointerLeave={() => aim(null)}
           onFocus={(event) => event.currentTarget.matches(":focus-visible") && aim(size.volumeMl)}
           onBlur={() => aim(null)}
-          onClick={() => {
-            setPoured({ volumeMl: size.volumeMl, key: Date.now() });
-            onAdd(size.volumeMl);
-          }}
+          onClick={() => onAdd(size.volumeMl)}
         >
           <svg
-            key={poured?.volumeMl === size.volumeMl ? `icon-${poured.key}` : "icon"}
             width={size.width}
             height={size.height}
             viewBox={`0 0 ${size.width} ${size.height}`}
             aria-hidden
             {...stylex.props(styles.vesselIcon)}
             // The button shrinks icons to 16px; these are drawn to scale with their volume.
-            style={{ width: size.width, height: size.height }}
+            style={{ width: size.width / 2, height: size.height / 2 }}
           >
-            <path d={size.fill} {...stylex.props(styles.vesselFill, preview === size.volumeMl && styles.vesselFull, poured?.volumeMl === size.volumeMl && styles.vesselDrink)} />
+            <path d={size.fill} {...stylex.props(styles.vesselFill, preview === size.volumeMl && styles.vesselFull)} />
             <path d={size.outline} {...stylex.props(styles.vesselOutline)} />
           </svg>
-          <span {...stylex.props(styles.waterSizeMl)}>{size.label}</span>
-          <span {...stylex.props(styles.waterSizeName)}>{size.name}</span>
-          {poured?.volumeMl === size.volumeMl && (
-            <span key={`float-${poured.key}`} aria-hidden {...stylex.props(styles.waterFloat)}>+{format(size.volumeMl)}</span>
-          )}
+          <span {...stylex.props(styles.waterSizeMl)}>+{size.label}</span>
+
         </Button>
       ))}
     </div>

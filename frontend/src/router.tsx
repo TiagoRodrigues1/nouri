@@ -7,9 +7,13 @@ import {
 } from "@tanstack/react-router";
 import { z } from "zod";
 import { reviewRangeSchema } from "../../src/review/contract";
+import { settings } from "./settings";
 import { DayLayout, Dashboard } from "./views";
 
-const rootRoute = createRootRoute({ component: Dashboard });
+const rootRoute = createRootRoute({
+  component: Dashboard,
+  validateSearch: z.object({ settings: z.enum(settings.map(({ setting }) => setting)).optional().catch(undefined) }),
+});
 
 // The pages that show a day or a week, under its date header. Meals sit beside them, outside it.
 const dayLayoutRoute = createRoute({
@@ -108,6 +112,8 @@ export const router = createRouter({
 });
 
 declare module "@tanstack/react-router" {
+  interface HistoryState { fromJournal?: boolean }
+
   interface Register {
     router: typeof router;
   }

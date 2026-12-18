@@ -2,7 +2,6 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -28,33 +27,29 @@ function draftFrom(supplements: Supplement[]): Draft {
   return supplements.map(({ dose, ...supplement }) => ({ ...supplement, amount: String(dose.amount), unit: dose.unit }));
 }
 
-type SupplementsDialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
-
-export function SupplementsDialog({ open, onOpenChange }: SupplementsDialogProps) {
+export function SupplementsDialog({ onSaved }: { onSaved: () => void }) {
   // Changes take effect today, so the form edits and saves the list in force on today's date.
   const today = localDate(new Date());
-  const query = useSupplementStack(today, open);
+  const query = useSupplementStack(today);
   const supplements = query.data?.supplements;
   const status = supplements ? null : queryStatus(query, "Loading your supplements…");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Your supplements</DialogTitle>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
-          What you take, on which days, and how often. Changes apply from today; earlier days keep the list they had.
-        </DialogDescription>
-        {status && (
-          <p {...stylex.props(query.isError ? formStyles.connectionError : formStyles.dialogDescription)} role={query.isError ? "alert" : undefined}>{status}</p>
-        )}
-        {/* Keyed by day, so a form left open past midnight restarts from the new day's list. */}
-        {supplements && <SupplementsForm key={today} date={today} supplements={supplements} onSaved={() => onOpenChange(false)} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>Supplements</h2>
+      <p {...stylex.props(formStyles.dialogDescription)}>
+        Choose which days to take each supplement and how often. Changes apply from today.
+      </p>
+      {status && (
+        <p {...stylex.props(query.isError ? formStyles.connectionError : formStyles.dialogDescription)} role={query.isError ? "alert" : undefined}>{status}</p>
+      )}
+      {/* Keyed by day, so a form left open past midnight restarts from the new day's list. */}
+      {supplements && <SupplementsForm key={today} date={today} supplements={supplements} onSaved={onSaved} />}
+    </>
   );
 }
 
-// Mounted only while the dialog is open, so each opening starts from the list in force today.
+// Each visit starts from the list in force today.
 function SupplementsForm({ date, supplements, onSaved }: { date: string; supplements: Supplement[]; onSaved: () => void }) {
   const [draft, setDraft] = useState(() => draftFrom(supplements));
   const [invalid, setInvalid] = useState("");
@@ -68,6 +63,7 @@ function SupplementsForm({ date, supplements, onSaved }: { date: string; supplem
   function addSupplement() {
     const id = crypto.randomUUID();
     add(id);
+    requestAnimationFrame(() => document.getElementById(`supplement-name-${id}`)?.focus());
     setDraft([...draft, { id, name: "", kind: "vitamin", amount: "", unit: "mg", schedule: { weekdays: weekdayNames.map((_, index) => index + 1), timesPerDay: 1 } }]);
   }
 
@@ -169,7 +165,7 @@ function SupplementsForm({ date, supplements, onSaved }: { date: string; supplem
       {(invalid || save.error) && (
         <p {...stylex.props(formStyles.connectionError)} role="alert">{invalid || save.error?.message}</p>
       )}
-      <div {...stylex.props(formStyles.dialogActions, styles.actions)}>
+      <div className="settings-actions">
         <Button type="button" variant="outline" disabled={draft.length >= maxStackSize} onClick={addSupplement}>
           <Plus size={15} /> Add supplement
         </Button>
@@ -181,10 +177,10 @@ function SupplementsForm({ date, supplements, onSaved }: { date: string; supplem
 
 const styles = stylex.create({
   empty: { margin: 0, padding: "20px 16px", borderRadius: 10, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border, color: colors.mutedForeground, fontSize: 13, textAlign: "center" },
-  list: { listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12, maxHeight: "50vh", overflowY: "auto" },
+  list: { listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 12 },
   row: {
     display: "grid",
-    gridTemplateColumns: { default: "minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto", "@media (max-width: 560px)": "1fr 1fr" },
+    gridTemplateColumns: { default: "minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto", "@media (max-width: 620px)": "minmax(0, 1fr) minmax(0, 1fr)" },
     alignItems: "end",
     gap: 8,
     paddingBottom: 12,
@@ -192,11 +188,10 @@ const styles = stylex.create({
     borderBottomStyle: "solid",
     borderBottomColor: colors.muted,
   },
-  name: { gridColumn: { default: "auto", "@media (max-width: 560px)": "1 / -1" } },
   schedule: { gridColumn: "1 / -1", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 },
   weekday: { width: 32 },
-  weekdayOn: { backgroundColor: colors.supplements, color: "white", borderColor: colors.supplements },
+  weekdayOn: { backgroundColor: colors.supplements, color: colors.primaryForeground, borderColor: colors.supplements },
   times: { width: "auto", minWidth: 120 },
-  remove: { width: 36, height: 36, color: colors.mutedForeground },
-  actions: { justifyContent: "space-between" },
+  name: { minWidth: 0 },
+  remove: { justifySelf: "end", gridColumn: { default: "auto", "@media (max-width: 620px)": "2" }, width: 36, height: 36, color: colors.mutedForeground },
 });

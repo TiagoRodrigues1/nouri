@@ -1,3 +1,4 @@
+import { settings, type Setting } from "./settings";
 import * as stylex from "@stylexjs/stylex";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,6 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   BookOpen,
-  Bot,
   Check,
   ChevronRight,
   CalendarRange,
@@ -20,15 +20,12 @@ import {
   ListChecks,
   Moon,
   PencilLine,
-  Pill,
   Play,
   Ruler,
   ScanBarcode,
   Search,
-  Target,
   TrendingUp,
   UtensilsCrossed,
-  Watch,
   Weight,
   X,
   Zap,
@@ -41,7 +38,8 @@ import { DialogOverlay, DialogPortal } from "./components/ui/dialog";
 import { Input } from "./components/ui/input";
 import { Kbd } from "./components/ui/kbd";
 import { Label } from "./components/ui/label";
-import { TimePicker } from "./components/ui/time-picker";
+import { PaletteTime } from "./palette-time";
+import { parseLogTime } from "./lib/log-time";
 import { ManualFoodForm } from "./manual-food-form";
 import { measurementLabels } from "./overview-dialogs";
 import { findChoices, retryOutage, type Choice } from "./search-foods-tab";
@@ -53,7 +51,7 @@ import { nameMatches, parseShortcut, type PaletteShortcut } from "./lib/palette-
 import { draftRow, foodItems, rowFood, type FoodRow } from "./lib/saved-meals";
 import { dailyDays } from "./lib/weekdays";
 import { typedAmount } from "./lib/typed-amount";
-import { currentTime, dateLabel, occurredAt, timeZone } from "./lib/time";
+import { currentTime, shortDayLabel, occurredAt, timeZone } from "./lib/time";
 import { useLogFoods, useRecentFoods } from "./lib/use-recent-foods";
 import { useLogMeal, useSavedMeals } from "./lib/use-saved-meals";
 import { useRoutines } from "./lib/routines";
@@ -79,15 +77,15 @@ type Step =
 // Records that keep their full forms, which the palette opens.
 export type PaletteRecord = "sleep" | "workout";
 
-export type PaletteSetting = "targets" | "supplements" | "wearables" | "assistants";
 
 type CommandPaletteProps = {
+  startFood: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   date: string;
   isToday: boolean;
   onOpenRecord: (kind: PaletteRecord) => void;
-  onOpenSetting: (setting: PaletteSetting) => void;
+  onOpenSetting: (setting: Setting) => void;
 };
 
 const pages = [
@@ -97,13 +95,6 @@ const pages = [
   { to: "/overview", label: "Overview", icon: ChartColumn },
   { to: "/progress", label: "Progress", icon: TrendingUp },
   { to: "/review", label: "Review", icon: CalendarRange },
-] as const;
-
-const settings = [
-  { setting: "targets", label: "Targets", icon: Target },
-  { setting: "supplements", label: "Supplements", icon: Pill },
-  { setting: "wearables", label: "Wearables", icon: Watch },
-  { setting: "assistants", label: "Assistants", icon: Bot },
 ] as const;
 
 const waterPresets = [
@@ -150,7 +141,24 @@ export function CommandPalette({ open, onOpenChange, ...props }: CommandPaletteP
             event.preventDefault();
             sheet.current?.focus();
           }}
+          onKeyDownCapture={(event) => {
+            if (event.altKey && event.code === "KeyT" && !phone) {
+              const field = sheet.current?.querySelector<HTMLInputElement>("#palette-time");
+
+              if (field) {
+                event.preventDefault();
+                field.focus();
+                field.select();
+              }
+            }
+          }}
           onEscapeKeyDown={(event) => {
+            if (event.target instanceof HTMLInputElement && event.target.id === "palette-time") {
+              event.preventDefault();
+
+              return;
+            }
+
             if (back.current?.()) event.preventDefault();
           }}
         >
@@ -166,13 +174,14 @@ export function CommandPalette({ open, onOpenChange, ...props }: CommandPaletteP
 type BodyProps = Omit<CommandPaletteProps, "open" | "onOpenChange"> & { back: RefObject<(() => boolean) | null>; close: () => void };
 
 // Mounts with the palette, so each opening starts at the root, at the current time, with nothing ticked.
-function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }: BodyProps) {
+function PaletteBody({ startFood, date, isToday, onOpenRecord, onOpenSetting, back, close }: BodyProps) {
   const navigate = useNavigate();
   const phone = usePhone();
-  const [stack, setStack] = useState<Step[]>([{ kind: "root" }]);
+  const [stack, setStack] = useState<Step[]>(startFood ? [{ kind: "root" }, { kind: "food" }] : [{ kind: "root" }]);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("");
-  const [time, setTime] = useState(currentTime);
+  const [timeText, setTime] = useState(currentTime);
+  const time = parseLogTime(timeText);
   const [tray, setTray] = useState<FoodRow[]>([]);
   const step = stack.at(-1) ?? { kind: "root" };
   const list = useRef<HTMLDivElement>(null);
@@ -184,7 +193,7 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
   const foods = useFoodOptions(query, step.kind === "food");
   const logFoods = useLogFoods(close);
   const journal = useJournal();
-  const target = isToday ? "today" : dateLabel(date);
+  const target = isToday ? "Today" : shortDayLabel(date);
 
   // A meal logs on its own, so foods ticked before it stay for their own Log.
   const logMeal = useLogMeal(() => {
@@ -253,6 +262,7 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
   }
 
   function logRows(rows: FoodRow[]) {
+    if (!time) return;
     const items = foodItems(rows);
 
     if (items && items.length > 0) logFoods.mutate({ occurredAt: occurredAt(date, time), timeZone, items });
@@ -263,6 +273,7 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
   }
 
   function saveShortcut(shortcut: PaletteShortcut) {
+    if (!time) return;
     const at = { occurredAt: occurredAt(date, time), timeZone };
 
     if (shortcut.kind === "water") saveRecord({ path: recordPaths.water, input: { ...at, volumeMl: shortcut.volumeMl } }, "Water");
@@ -302,7 +313,8 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
     />
   );
 
-  const when = <TimePicker id="palette-time" value={time} onChange={setTime} onNow={() => setTime(currentTime())} />;
+  const when = <PaletteTime value={timeText} phone={phone} onChange={setTime} />;
+  const showTime = step.kind === "food" || step.kind === "water" || (step.kind === "root" && parseShortcut(query) !== null);
 
   switch (step.kind) {
     case "amount":
@@ -355,7 +367,7 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
             measurement={step.measurement}
             when={when}
             pending={journal.create.isPending}
-            onSave={(value) => saveRecord(
+            onSave={(value) => time && saveRecord(
               { path: recordPaths.measurement, input: { occurredAt: occurredAt(date, time), timeZone, kind: step.measurement, value } },
               measurementLabels[step.measurement].name,
             )}
@@ -391,7 +403,7 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
         {step.kind === "root" && (!bottomSearch || query !== "") && (
           <RootItems
             query={query}
-            pending={journal.create.isPending}
+            pending={!time || journal.create.isPending}
             onPush={push}
             onShortcut={saveShortcut}
             onRecord={(kind) => leave(() => onOpenRecord(kind))}
@@ -405,11 +417,11 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
             query={query}
             tray={tray}
             phone={phone}
-            pending={logFoods.isPending || logMeal.isPending}
+            pending={!time || logFoods.isPending || logMeal.isPending}
             onPick={(row) => push({ kind: "amount", row: tray.find((other) => other.key === row.key) ?? row })}
             onToggle={toggle}
             onLogTray={() => logRows(tray)}
-            onLogMeal={(meal) => logMeal.mutate({
+            onLogMeal={(meal) => time && logMeal.mutate({
               meal,
               input: { occurredAt: occurredAt(date, time), timeZone, items: meal.items.map(({ id, food }) => ({ id, amount: food.quantity.amount })) },
             })}
@@ -420,8 +432,8 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
         {step.kind === "water" && (
           <WaterItems
             query={query}
-            pending={journal.create.isPending}
-            onSave={(volumeMl) => saveRecord({ path: recordPaths.water, input: { occurredAt: occurredAt(date, time), timeZone, volumeMl } }, "Water")}
+            pending={!time || journal.create.isPending}
+            onSave={(volumeMl) => time && saveRecord({ path: recordPaths.water, input: { occurredAt: occurredAt(date, time), timeZone, volumeMl } }, "Water")}
           />
         )}
         {step.kind === "measurement" && (
@@ -455,18 +467,19 @@ function PaletteBody({ date, isToday, onOpenRecord, onOpenSetting, back, close }
         // Phones tick foods by tapping them, then log them all from here.
         <div {...stylex.props(styles.footer, styles.logBar)}>
           {when}
-          <Button type="button" {...stylex.props(styles.logBarButton)} disabled={tray.length === 0 || logFoods.isPending} onClick={() => logRows(tray)}>
+          <Button type="button" {...stylex.props(styles.logBarButton)} disabled={!time || tray.length === 0 || logFoods.isPending} onClick={() => logRows(tray)}>
             {tray.length === 0 ? "Tap foods to tick them" : `Log ${foodsLabel(tray.length)} · ${format(rowsKcal(tray))} kcal`}
           </Button>
         </div>
-      ) : (!phone || step.kind === "water") && (
+      ) : (!phone || showTime) && (
         <div {...stylex.props(styles.footer)}>
-          <Hint keys={["↑", "↓"]} label="move" />
+          {!showTime && <Hint keys={["↑", "↓"]} label="move" />}
           <Hint keys={["↵"]} label={step.kind === "food" ? "set amount" : "choose"} />
           {step.kind === "food" && <Hint keys={["Shift", "↵"]} label="tick" />}
-          {step.kind !== "root" && <Hint keys={["Esc"]} label="back" />}
-          {(step.kind === "food" || step.kind === "water") && (
-            <span {...stylex.props(styles.footerEnd)}>Logging to {target} at {when}</span>
+          {!showTime && step.kind !== "root" && <Hint keys={["Esc"]} label="back" />}
+          {showTime && <Hint keys={["Alt", "T"]} label="time" />}
+          {showTime && (
+            <span {...stylex.props(styles.footerEnd)}>{target} {when}</span>
           )}
         </div>
       )}
@@ -668,7 +681,7 @@ function RootItems({ query, pending, onPush, onShortcut, onRecord, onSetting, on
   onPush: (step: Step) => void;
   onShortcut: (shortcut: PaletteShortcut) => void;
   onRecord: (kind: PaletteRecord) => void;
-  onSetting: (setting: PaletteSetting) => void;
+  onSetting: (setting: Setting) => void;
   onGo: (to: (typeof pages)[number]["to"]) => void;
 }) {
   const shortcut = parseShortcut(query);
@@ -970,7 +983,7 @@ function AmountStep({ row, tray, when, pending, onRemove, onKeep, onLog }: {
         </span>
       </div>
       <div {...stylex.props(styles.field)}>
-        <span {...stylex.props(styles.fieldLabel)}>Time</span>
+        <Label htmlFor="palette-time" {...stylex.props(styles.fieldLabel)}>Time</Label>
         <span>{when}</span>
       </div>
       <p {...stylex.props(styles.preview)}>{usable ? nutrientLine(rowFood(current).nutrients) : "Type an amount above zero."}</p>
@@ -1032,7 +1045,7 @@ function MeasurementStep({ measurement, when, pending, onSave }: { measurement: 
         </span>
       </div>
       <div {...stylex.props(styles.field)}>
-        <span {...stylex.props(styles.fieldLabel)}>Time</span>
+        <Label htmlFor="palette-time" {...stylex.props(styles.fieldLabel)}>Time</Label>
         <span>{when}</span>
       </div>
       <div {...stylex.props(styles.actions)}>

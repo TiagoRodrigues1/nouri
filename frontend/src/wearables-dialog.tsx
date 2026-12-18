@@ -39,20 +39,16 @@ const styles = stylex.create({
   providerName: { display: "flex", alignItems: "center", gap: 7, margin: 0, fontSize: 14, fontWeight: 600 },
 });
 
-type WearablesDialogProps = { open: boolean; onOpenChange: (open: boolean) => void; connection: ReturnType<typeof useConnection> };
-
 // Connect, Sync, and Disconnect for Google Health, with what it imported, the last successful sync, and the last error.
-export function WearablesDialog({ open, onOpenChange, connection }: WearablesDialogProps) {
+export function WearablesDialog({ connection }: { connection: ReturnType<typeof useConnection> }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Wearables</DialogTitle>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
-          Imported sleep, workouts, steps, active energy, and heart rate appear on the Overview next to what you log by hand. They change only at their source, so edit or delete them there, then sync.
-        </DialogDescription>
-        <ProviderPanel connection={connection} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>Wearables</h2>
+      <p {...stylex.props(formStyles.dialogDescription)}>
+        Sync activity, sleep, and heart rate to Health. Edit imported data at its source, then sync again.
+      </p>
+      <ProviderPanel connection={connection} />
+    </>
   );
 }
 

@@ -305,14 +305,13 @@ export function Review() {
   return (
     <div {...stylex.props(styles.page)}>
       <p {...stylex.props(styles.summary)}>
-        Records on <strong>{review.recordedDays.any} of {total} days</strong>. Complete food records on <strong>{review.nutrition.completeDays} of {total} days</strong>:
-        food logged and every food has calories and protein. Only those days are compared with your targets.
+        Logged <strong>{review.recordedDays.any} of {total} days</strong>. Calories and protein complete on <strong>{review.nutrition.completeDays} of {total} days</strong>. Only complete days count toward nutrition averages.
         {review.supplements.dueDays > 0 && <> Every supplement due taken on <strong>{review.supplements.fullDays} of {review.supplements.dueDays} days</strong>.</>}
       </p>
       <Suggestions review={review} />
-      <Comparisons review={review} />
-      <WeightTrend review={review} />
-      <WeeklyTrends review={review} />
+      {(review.nutrition.completeDays > 0 || review.recordedDays.water > 0 || review.recordedDays.sleep > 0) && <Comparisons review={review} />}
+      {review.recordedDays.weight > 0 && <WeightTrend review={review} />}
+      {review.weeks.length > 1 && <WeeklyTrends review={review} />}
       <Card {...stylex.props(styles.card)}>
         <Table aria-label={`${total}-day review`}>
           <TableHeader>

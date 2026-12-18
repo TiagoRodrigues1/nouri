@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { styles } from "./form-styles";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
+import { JournalPanel } from "./journal-panel";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { TimePicker } from "./components/ui/time-picker";
@@ -33,16 +33,14 @@ export function EditFoodDialog({ date, entryId, onClose }: { date: string; entry
   });
 
   return (
-    <Dialog open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(styles.dialogTitle)}>Edit food</DialogTitle>
-        <DialogDescription {...stylex.props(styles.dialogDescription)}>
-          {entry ? `Changes apply to this entry on ${dateLabel(entry.localDate)}.` : null}
-        </DialogDescription>
-        {/* Keyed by revision, so an entry changed elsewhere restarts from what is saved now. */}
-        {entry && <EditFoodForm key={`${entry.id}:${entry.revision}`} entry={entry} pending={save.isPending} onSave={(input) => save.mutate({ entry, input })} onCancel={onClose} />}
-      </DialogContent>
-    </Dialog>
+    <JournalPanel open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
+      <h2 {...stylex.props(styles.dialogTitle)}>Edit food</h2>
+      <p {...stylex.props(styles.dialogDescription)}>
+        {entry ? `Changes apply to this entry on ${dateLabel(entry.localDate)}.` : null}
+      </p>
+      {/* Keyed by revision, so an entry changed elsewhere restarts from what is saved now. */}
+      {entry && <EditFoodForm key={`${entry.id}:${entry.revision}`} entry={entry} pending={save.isPending} onSave={(input) => save.mutate({ entry, input })} onCancel={onClose} />}
+    </JournalPanel>
   );
 }
 

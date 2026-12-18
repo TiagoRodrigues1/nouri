@@ -15,7 +15,7 @@ export const styles = stylex.create({
     fontSize: 13,
     textAlign: "center",
   },
-  sections: { display: "grid", gap: 36 },
+  sections: { display: "grid", gap: 24 },
   section: { display: "grid", gap: 14, minWidth: 0 },
   sectionHeader: { display: "flex", alignItems: "center", gap: 12 },
   sectionIcon: (color: string) => ({
@@ -36,13 +36,13 @@ export const styles = stylex.create({
     display: "grid",
     gridTemplateColumns: {
       default: "repeat(4, minmax(0, 1fr))",
-      "@media (max-width: 1320px)": "repeat(2, minmax(0, 1fr))",
+      "@media (max-width: 1100px)": "repeat(2, minmax(0, 1fr))",
       "@media (max-width: 620px)": "1fr",
     },
     gridAutoFlow: "dense",
     gap: 16,
   },
-  tile: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 190 },
+  tile: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 142 },
   wide: { gridColumn: { default: "span 2", "@media (max-width: 620px)": "auto" } },
   tileHeader: {
     flexDirection: "row",

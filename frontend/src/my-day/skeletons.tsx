@@ -61,19 +61,7 @@ const placeholders: Record<CardId, () => ReactNode> = {
       </div>
     </Card>
   ),
-  water: () => (
-    <Card span="wide">
-      <div {...stylex.props(styles.body)}>
-        <Bone width={64} height={140} />
-        <div {...stylex.props(styles.column)}>
-          <Bone width={90} height={34} />
-          <Bone width="55%" height={12} />
-          <Bone width="100%" height={98} />
-          <Bone width="100%" height={64} />
-        </div>
-      </div>
-    </Card>
-  ),
+  water: () => <Card span="full"><Bone width="100%" height={38} /></Card>,
   supplements: () => (
     <Card>
       <div {...stylex.props(styles.column)}>
@@ -83,14 +71,6 @@ const placeholders: Record<CardId, () => ReactNode> = {
             <Bone width={`${64 - index * 10}%`} height={12} />
           </div>
         ))}
-      </div>
-    </Card>
-  ),
-  mix: () => (
-    <Card>
-      <div {...stylex.props(styles.body)}>
-        <Bone width={112} height={112} round />
-        <Rows count={3} swatch />
       </div>
     </Card>
   ),
