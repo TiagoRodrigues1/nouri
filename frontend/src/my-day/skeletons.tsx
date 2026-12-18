@@ -5,28 +5,22 @@ import { Bone, Loading } from "../loading";
 import { styles as cardStyles } from "../my-day-styles";
 
 const styles = stylex.create({
-  // Leaves the card itself as the grid item, so its span still applies.
-  contents: { display: "contents" },
-  body: { flex: 1, display: "flex", alignItems: "center", gap: 18 },
+  dial: { position: "absolute", inset: 0, display: "grid", placeItems: "center" },
+  body: { display: "flex", alignItems: "center", gap: 18, minHeight: 80 },
   column: { flex: 1, display: "grid", gap: 10, minWidth: 0 },
   centered: { flex: 1, display: "grid", alignContent: "center", gap: 10 },
-  gauge: { display: "grid", justifyItems: "center", gap: 8 },
   row: { display: "flex", alignItems: "center", gap: 8 },
-  bars: { display: "flex", alignItems: "flex-end", gap: 4, height: 72, marginTop: 18 },
-  timeline: { display: "grid", gap: 18, padding: "18px 16px 18px 20px" },
-  entry: { display: "grid", gridTemplateColumns: "38px 12px minmax(0, 1fr) auto", alignItems: "center", gap: 10 },
-  entryText: { display: "grid", gap: 6 },
+  bars: { display: "grid", gridAutoFlow: "column", gridAutoColumns: "1fr", alignItems: "end", gap: 4, height: 72, marginTop: 18 },
 });
 
 // Heights of the meals-by-hour bars, so the placeholder reads as a chart rather than a block.
 const barHeights = [20, 45, 70, 30, 15, 55, 85, 40, 25, 60, 35, 18, 50, 75, 28, 42, 22, 12];
 
-function Card({ span, children }: { span?: "full" | "wide"; children: ReactNode }) {
+function Card({ children }: { children: ReactNode }) {
   return (
-    <section {...stylex.props(cardStyles.card, span === "full" && cardStyles.full, span === "wide" && cardStyles.wide)}>
+    <section aria-hidden {...stylex.props(cardStyles.card)}>
       <div {...stylex.props(cardStyles.cardHead)}>
-        <Bone width={120} height={16} />
-        <Bone width={70} height={11} />
+        <Bone width={120} height={20} />
       </div>
       {children}
     </section>
@@ -46,41 +40,51 @@ function Rows({ count, swatch = false }: { count: number; swatch?: boolean }) {
   );
 }
 
-// Each card's placeholder keeps the card's span and the outline of what it draws.
 const placeholders: Record<CardId, () => ReactNode> = {
   totals: () => (
-    <Card span="full">
-      <div {...stylex.props(cardStyles.gauges)}>
-        {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} {...stylex.props(styles.gauge)}>
-            <Bone width={76} height={76} round />
-            <Bone width={54} height={18} />
-            <Bone width={80} height={10} />
+    <section className="nutrition" aria-hidden>
+      <div className="dial">
+        <div {...stylex.props(styles.dial)}><Bone width="82%" height="98%" round /></div>
+      </div>
+      <div className="macros">
+        {["32%", "25%", "20%"].map((width) => (
+          <div className="macro" key={width}>
+            <div><Bone width={width} height={16} /><Bone width="34%" height={12} /></div>
+            <div className="macro-track" />
           </div>
         ))}
       </div>
-    </Card>
+    </section>
   ),
-  water: () => <Card span="full"><Bone width="100%" height={38} /></Card>,
-  supplements: () => (
-    <Card>
-      <div {...stylex.props(styles.column)}>
-        {Array.from({ length: 3 }, (_, index) => (
-          <div key={index} {...stylex.props(styles.row)}>
-            <Bone width={18} height={18} />
-            <Bone width={`${64 - index * 10}%`} height={12} />
-          </div>
-        ))}
+  water: () => (
+    <section className="water-strip" aria-hidden>
+      <div className="water-line">
+        <Bone width={68} height={20} />
+        <div className="water-meter">
+          <Bone width="60%" height={14} />
+          <div className="water-track" />
+        </div>
+        <div {...stylex.props(styles.row)}>
+          <Bone width={43} height={38} />
+          <Bone width={43} height={38} />
+          <Bone width={43} height={38} />
+        </div>
       </div>
-    </Card>
+    </section>
+  ),
+  supplements: () => (
+    <section aria-hidden aria-label="Supplements" {...stylex.props(cardStyles.card)}>
+      <div {...stylex.props(cardStyles.cardHead)}>
+        <Bone width={124} height={18} />
+        <Bone width={56} height={32} />
+      </div>
+    </section>
   ),
   activity: () => (
-    <Card>
-      <div {...stylex.props(styles.body)}>
-        <Bone width={112} height={112} round />
-        <Rows count={3} swatch />
-      </div>
-    </Card>
+    <section aria-hidden aria-label="Activity" {...stylex.props(cardStyles.card)}>
+      <div {...stylex.props(cardStyles.cardHead)}><Bone width={85} height={20} /></div>
+      <RingsBodySkeleton />
+    </section>
   ),
   fasting: () => (
     <Card>
@@ -101,7 +105,7 @@ const placeholders: Record<CardId, () => ReactNode> = {
     </Card>
   ),
   meals: () => (
-    <Card span="wide">
+    <Card>
       <div {...stylex.props(styles.bars)}>
         {barHeights.map((height, index) => <Bone key={index} width="100%" height={`${height}%`} />)}
       </div>
@@ -109,27 +113,15 @@ const placeholders: Record<CardId, () => ReactNode> = {
   ),
 };
 
-// The cards the person shows, in their order, as placeholders, while the targets or the layout load.
-export function CardsSkeleton({ cards }: { cards: readonly CardId[] }) {
-  return (
-    <Loading label="Loading your cards…">
-      <div {...stylex.props(cardStyles.cards)}>
-        {cards.map((id) => <CardSkeleton key={id} id={id} />)}
-      </div>
-    </Loading>
-  );
-}
-
-// One card's placeholder, for a card whose own data has not arrived. The timeline announces the loading day.
 export function CardSkeleton({ id }: { id: CardId }) {
-  return <div aria-hidden {...stylex.props(styles.contents)}>{placeholders[id]()}</div>;
+  return placeholders[id]();
 }
 
 // The card's body only, for a card whose frame is drawn but whose own read is still on its way.
 export function RingsBodySkeleton() {
   return (
     <div {...stylex.props(styles.body)} aria-hidden>
-      <Bone width={112} height={112} round />
+      <Bone width={80} height={80} round />
       <Rows count={3} swatch />
     </div>
   );
@@ -140,19 +132,16 @@ const entryWidths = ["72%", "54%", "64%", "46%", "68%"];
 export function TimelineSkeleton() {
   return (
     <Loading label="Loading your food log…">
-      <div {...stylex.props(styles.timeline)}>
-        {entryWidths.map((width, index) => (
-          <div key={index} {...stylex.props(styles.entry)}>
-            <Bone width={36} height={10} />
-            <Bone width={10} height={10} round />
-            <span {...stylex.props(styles.entryText)}>
-              <Bone width={width} height={13} />
-              <Bone width="40%" height={10} />
-            </span>
-            <Bone width={34} height={10} />
+      {entryWidths.map((width) => (
+        <div key={width} {...stylex.props(cardStyles.entryRow)}>
+          <div {...stylex.props(cardStyles.entryText)}>
+            <Bone width={width} height={15} />
+            <Bone width="40%" height={12} />
           </div>
-        ))}
-      </div>
+          <Bone width={54} height={12} />
+          <Bone width={32} height={32} />
+        </div>
+      ))}
     </Loading>
   );
 }

@@ -23,8 +23,7 @@ import { format, type CardId, type FoodEntry } from "./lib/api";
 import { recordPaths } from "../../src/journal/paths";
 import { defaultCards } from "../../src/dashboard/contract";
 import type { MealLogRef } from "../../src/meals/contract";
-import { Bone } from "./loading";
-import { CardSkeleton, CardsSkeleton, TimelineSkeleton } from "./my-day/skeletons";
+import { CardSkeleton, TimelineSkeleton } from "./my-day/skeletons";
 import { ActivityCard, EnergyDial, FastingCard, Gauge, LargestCard, MealsCard, WaterCard, WindowCard } from "./my-day/cards";
 
 type Row =
@@ -65,11 +64,12 @@ export function MyDay() {
   const targetsQuery = useTargetsQuery(date);
   const targets = targetsQuery.data?.targets;
   // Cards wait for the targets too, so no gauge draws against a value about to change.
-  const shown = targets && layoutCards;
+  const targetsFailed = !targets && targetsQuery.isError;
+  const shown = targetsFailed ? [] : layoutCards ?? defaultCards;
   const phone = usePhone();
   // Keep the selected order, with quick hydration in reach before a long phone journal.
-  const afterTotals = (shown?.indexOf("totals") ?? -1) + 1;
-  const split = phone && shown?.[afterTotals] === "water" ? afterTotals + 1 : afterTotals;
+  const afterTotals = shown.indexOf("totals") + 1;
+  const split = phone && shown[afterTotals] === "water" ? afterTotals + 1 : afterTotals;
 
   // A card drawn from the day shows its skeleton until the day is here. Activity reads its own summary.
   const fromDay = (id: CardId, card: ReactNode) => (loading ? <CardSkeleton id={id} /> : card);
@@ -115,10 +115,15 @@ export function MyDay() {
     meals: fromDay("meals", <MealsCard times={times} entries={entries} />),
   };
 
+  function renderCard(id: CardId) {
+    return <Fragment key={id}>{layoutCards && cards ? cards[id] : <CardSkeleton id={id} />}</Fragment>;
+  }
+
   return (
     <div className="day-spread">
+      {!targetsFailed && (!targets || !layoutCards) && <span className="sr-only" role="status">Loading your cards…</span>}
       <div className="journal-column">
-        {shown?.slice(0, split).map((id) => <Fragment key={id}>{cards?.[id]}</Fragment>)}
+        {shown.slice(0, split).map(renderCard)}
         <Timeline
           entries={entries}
           mealLogs={mealLogs}
@@ -135,14 +140,12 @@ export function MyDay() {
         />
       </div>
       <div className="day-details">
-        {!targets && targetsQuery.isError ? (
+        {targetsFailed ? (
           <p {...stylex.props(styles.noCards)}>{queryError(targetsQuery, "Targets could not load: ")}</p>
-        ) : !targets || !layoutCards ? (
-          <CardsSkeleton cards={layoutCards ?? defaultCards} />
-        ) : shown?.length === 0 ? (
+        ) : shown.length === 0 ? (
           <p {...stylex.props(styles.noCards)}>All cards are hidden. Use the customize button at the top to bring some back.</p>
         ) : (
-          shown?.slice(split).map((id) => <Fragment key={id}>{cards?.[id]}</Fragment>)
+          shown.slice(split).map(renderCard)
         )}
       </div>
     </div>
@@ -214,7 +217,6 @@ function Timeline({ entries, mealLogs, arrived, logAgainWhen, loading, status, b
       <header {...stylex.props(styles.timelineHeader)}>
         <h2 {...stylex.props(styles.timelineTitle)}>Food journal</h2>
         <span {...stylex.props(styles.timelineSummary)}>
-          {loading && <Bone width={52} height={11} />}
           {entries.length > 0 && (
             <Button variant="ghost" size="icon" {...stylex.props(styles.entryAction)} aria-label="Save foods as a meal" title="Save as meal" disabled={busy} onClick={onSaveMeal}>
               <BookmarkPlus size={14} />

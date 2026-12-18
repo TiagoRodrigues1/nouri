@@ -151,7 +151,7 @@ export function MealsCard({ times, entries }: { times: Date[]; entries: FoodEntr
   const last = times.at(-1);
 
   return (
-    <section {...stylex.props(styles.card, styles.wide)}>
+    <section {...stylex.props(styles.card)}>
       <div {...stylex.props(styles.cardHead)}>
         <h2 {...stylex.props(styles.cardTitle, styles.meals)}>
           <Utensils size={17} /> Foods by hour
