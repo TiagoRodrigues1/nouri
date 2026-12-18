@@ -77,7 +77,7 @@ export function MyDay() {
   const cards: Record<CardId, ReactNode> | undefined = targets && {
     totals: fromDay("totals",
       <section aria-label="Daily totals" className="nutrition">
-        <EnergyDial value={totals?.kcal} goal={targets.kcal} />
+        <EnergyDial value={totals?.kcal} entryCount={entries.length} goal={targets.kcal} />
         <div className="macros">
           <Gauge label="Protein" value={totals?.proteinG} target={targets.proteinG} color={colors.protein} />
           <Gauge label="Carbs" value={totals?.carbsG} target={targets.carbsG} color={colors.carbs} />

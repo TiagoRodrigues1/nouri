@@ -6,27 +6,37 @@ import { Activity, Clock3, Droplet, Timer, Trash2, Trophy, Utensils } from "luci
 import { Button } from "../components/ui/button";
 import { colors } from "../theme.stylex";
 import { styles } from "../my-day-styles";
+import { energyProgress } from "../lib/energy-progress";
 import { clock, entryHour } from "../lib/time";
 import { workoutSummaryQueryOptions } from "../lib/day-query";
 import { format, type FoodEntry, type Targets, type WaterEntry } from "../lib/api";
 import { ActivityRings, Ring, type ActivityRing } from "./charts";
 import { WaterQuickAdd } from "./water-quick-add";
 
-export function EnergyDial({ value, goal }: { value: number | null | undefined; goal: number }) {
-  const remaining = goal - (value ?? 0);
-  const share = (value ?? 0) / goal;
+export function EnergyDial({ value, entryCount, goal }: { value: number | null | undefined; entryCount: number; goal: number }) {
+  const progress = energyProgress(value, entryCount, goal);
 
   return (
     <div className="dial">
       <svg viewBox="0 0 220 184" aria-hidden>
         {Array.from({ length: 63 }, (_, index) => (
           <path key={index} d="M110 10v17" transform={`rotate(${-133 + index * 266 / 62} 110 110)`}
-            stroke={index / 63 < share ? "var(--dial-fill)" : "var(--dial-track)"} strokeWidth="5" strokeLinecap="round" />
+            stroke={progress && index / 63 < progress.share ? "var(--dial-fill)" : "var(--dial-track)"} strokeWidth="5" strokeLinecap="round" />
         ))}
       </svg>
-      <strong>{format(Math.abs(remaining))}</strong>
-      <span>kcal {remaining < 0 ? "over" : "left"}</span>
-      <small>{format(value ?? 0)} of {format(goal)} kcal</small>
+      {progress ? (
+        <>
+          <strong>{format(Math.abs(progress.remaining))}</strong>
+          <span>kcal {progress.remaining < 0 ? "over" : "left"}</span>
+          <small>{format(progress.consumed)} of {format(goal)} kcal</small>
+        </>
+      ) : (
+        <>
+          <strong>—</strong>
+          <span>kcal unknown</span>
+          <small>Goal {format(goal)} kcal</small>
+        </>
+      )}
     </div>
   );
 }
