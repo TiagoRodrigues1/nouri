@@ -6,4 +6,4 @@ Choose `Next day` twice to reach `2026-09-27`, then press `Ctrl+K` and choose `L
 
 Several at once: highlight `verification OATS` and press `Shift+Enter`, then the apple, then search `banana` and `Shift+Enter` a result (or click each row's tick box, `Tick <name>`). Ticks survive new searches. Clear the search: the first item is `Log 3 foods` with their names and total kcal. `Shift+Enter` on a ticked row unticks it; in an amount step, an `Also logging:` chip's `Remove <name>` drops it. Enter on `Log 3 foods`: one batch request logs all three at the palette's time, in the order ticked, and a failing item logs none of them.
 
-Logging the apple from `Recent` at 200 g records 108 kcal and keeps its Ciqual `catalogRef`. The server scales the recorded snapshot and never re-reads the catalog. Log again on a timeline row still lands today at the original amount and sends no `amount`.
+Logging the apple from `Recent` at 200 g records 108 kcal and keeps its Ciqual `catalogRef`. The server scales the recorded snapshot and never re-reads the catalog. Log again in a journal row’s Actions menu still lands today at the original amount and sends no `amount`.

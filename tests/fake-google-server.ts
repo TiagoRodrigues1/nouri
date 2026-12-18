@@ -21,13 +21,26 @@ const redirectUri = `http://127.0.0.1:${settings.PORT}${oauthCallbackPath("googl
 
 const google = new FakeGoogle(redirectUri);
 
-for (const name of ["sleep-night", "sleep-nap", "sleep-too-long", "exercise-run", "exercise-weights", "exercise-too-short"]) google.put(fixture(name));
+// Keep the sample week inside the rolling sync window, including two later rollups.
+const anchor = new Date();
+
+anchor.setUTCHours(0, 0, 0, 0);
+
+anchor.setUTCDate(anchor.getUTCDate() - 7);
+
+const shiftMs = anchor.getTime() - Date.parse("2026-09-24");
+
+const day = (offset: number) => new Date(anchor.getTime() + offset * 86_400_000).toISOString().slice(0, 10);
+
+console.log(`Google Health fixture days: ${day(0)}, ${day(1)}, ${day(2)}`);
+
+for (const name of ["sleep-night", "sleep-nap", "sleep-too-long", "exercise-run", "exercise-weights", "exercise-too-short"]) google.put(fixture(name, shiftMs));
 
 // Daily totals for the fixtures' days, with one day of only a resting heart rate.
 google.days = new Map([
-  ["2026-09-24", { steps: 9037, activeKcal: 412.6, heartRate: { average: 72, min: 48, max: 161 }, restingBpm: 58 }],
-  ["2026-09-25", { steps: 4120, activeKcal: 186, heartRate: { average: 68, min: 51, max: 122 }, restingBpm: 59 }],
-  ["2026-09-26", { restingBpm: 60 }],
+  [day(0), { steps: 9037, activeKcal: 412.6, heartRate: { average: 72, min: 48, max: 161 }, restingBpm: 58 }],
+  [day(1), { steps: 4120, activeKcal: 186, heartRate: { average: 68, min: 51, max: 122 }, restingBpm: 59 }],
+  [day(2), { restingBpm: 60 }],
 ]);
 
 const wearables = wearablesFromEnv({ GOOGLE_HEALTH_CLIENT_ID: googleConfig.clientId, GOOGLE_HEALTH_CLIENT_SECRET: googleConfig.clientSecret, GOOGLE_HEALTH_REDIRECT_URI: redirectUri, WEARABLE_TOKEN_KEY: Buffer.alloc(32, 9).toString("hex") }, google.fetch);

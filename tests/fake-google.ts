@@ -87,8 +87,14 @@ function nextDay(date: string): string {
 
 const allScopes = Object.values(googleScopes).join(" ");
 
-export function fixture(name: string): Fixture {
-  return pointSchema.parse(JSON.parse(readFileSync(new URL(`../src/google-health/fixtures/${name}.json`, import.meta.url), "utf8")));
+export function fixture(name: string, shiftMs = 0): Fixture {
+  const raw = readFileSync(new URL(`../src/google-health/fixtures/${name}.json`, import.meta.url), "utf8");
+
+  // Move nested sleep stages and exercise events too, preserving provider offsets.
+  const data = shiftMs === 0 ? raw : raw.replace(/\d{4}-\d{2}-\d{2}(?=T\d{2}:)/g,
+    (date) => new Date(Date.parse(date) + shiftMs).toISOString().slice(0, 10));
+
+  return pointSchema.parse(JSON.parse(data));
 }
 
 type Json = string | number | boolean | null | undefined | Json[] | { [key: string]: Json };
