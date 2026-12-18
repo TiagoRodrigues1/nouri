@@ -1,10 +1,10 @@
 # Command palette
 
-Entry points: `Ctrl+K` (or `Cmd+K`) on any page, and the sidebar's `+ Log` button (the phone top bar's `+ Log` at 680px or narrower). Pressing `Ctrl+K` again closes it. The palette floats near the top of the page without dimming it. At 680px or narrower it is a sheet from the bottom over a dimmed page; see Phone below.
+Entry points: `Ctrl+K` (or `Cmd+K`) on any page, and the header’s `Log` button. Pressing `Ctrl+K` again closes it. The palette floats near the top of the page without dimming it. At 680px or narrower it is a sheet from the bottom over a dimmed page; see Phone below.
 
 The search is a combobox, so reach it with `getByRole("combobox")`. On the phone root, its accessible name keeps the desktop prompt while the placeholder changes. Items are `option`s named by their text. Each step after the root shows a `Back` arrow and chips in the header (`Food`, then the chosen food's name); an earlier chip goes back to its step. `Backspace` in an empty search, or `Escape`, goes back one step. `Escape` at the root closes the palette. Form steps (amount, manual food, barcode scan, measurement value) show only the chips above the form.
 
-Root: the `Log` group (`Log food`, `Add water`, `Log measurement`, `Start workout`, `Log sleep`), `Go to` (`Today`, `Meals`, `Workouts`, `Overview`, `Progress`, `Review`), and `Settings` (`Targets`, `Supplements`, `Wearables`, which open their dialogs). Typing filters these. `Log sleep` opens the sleep dialog.
+Root: the `Log` group (`Log food`, `Add water`, `Log measurement`, `Start workout`, `Log sleep`), `Go to` (`Today`, `Meals`, `Workouts`, `Overview`, `Progress`, `Review`), and `Settings` (`Targets`, `Supplements`, `Cards`, `Wearables`, `Assistants`, which open sections of the Settings page). Typing filters these. `Log sleep` opens the sleep dialog.
 
 Quick log: at the root, `weight 82.4`, `82,4 kg weight`, `body fat 18.5%`, `waist 84 cm`, `500 water`, or `water 330ml` adds a `Quick log` item (`Log weight 82.4 kg`, `Add 500 ml of water`). Enter saves it at the current time on the page's date, closes the palette, and shows `Weight saved.` or `Water saved.`. Out-of-range values (`weight 5`, `water 9000`) offer no quick log.
 

@@ -5,7 +5,7 @@ The `Assistants` button in Settings, or `Assistants` under the command palette's
 A default run has no OAuth client (see [mcp.md](mcp.md)), so an assistant never connects for real. Entry points:
 
 1. **Empty state.** Open the page on a fresh run. It reads `No assistant is connected.`
-2. **Listed assistants.** Nouri notes a client on its first `/mcp` call. To stand in for that call, insert rows into the run's own database container, then open the dialog (it reads the list afresh on every opening):
+2. **Listed assistants.** Nouri notes a client on its first `/mcp` call. To stand in for that call, insert rows into the run's own database container, then reopen the Assistants page (it reads the list afresh on every opening):
 
    ```sh
    docker exec "nouri-verify-$RUN_ID" psql -qU nouri -d nouri -c "INSERT INTO assistant_connections (user_id, client_id, name) SELECT id, 'client_claude', 'Claude' FROM users; INSERT INTO assistant_connections (user_id, client_id, name) SELECT id, 'client_gpt', NULL FROM users;"

@@ -1,6 +1,6 @@
 # Workout routines and live workouts
 
-Choose the `Workouts` sidebar link. With no routines the page reads `No routines yet` with `Create a routine`, and the header has `Start empty workout`.
+Choose `Workouts` → `Routines`. With no routines the page reads `No routines yet` with `Create a routine`, and the header has `Start empty workout`.
 
 Create a routine. Fill `Routine name` with `Push day`, and use `Add exercise` to pick `Barbell Bench Press - Medium Grip` and `Standing Military Press` from the `Choose an exercise` picker (see [exercise-library.md](exercise-library.md) for its selectors). Each exercise card has a body figure of the muscles it works in place of a photo, `Chest · Barbell`, an `<exercise> options` menu with `Move up`, `Move down` (disabled on the first and last card), `Replace exercise`, and `Remove exercise`, and a table named `<exercise> sets` whose rows hold a `<exercise> set N reps` field, prefilled `8-12`. Change set 1 to `5`, choose `Add set` (the new set copies the last target), and save with `Save routine`. The page returns to `/workouts` and toasts `Push day saved.`. The card reads `2 exercises · 7 sets`, with `Start Push day` and `Edit Push day`. A target such as `12-8` or `abc` marks the field invalid and keeps the routine unsaved.
 
