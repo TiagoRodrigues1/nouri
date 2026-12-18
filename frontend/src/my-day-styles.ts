@@ -69,21 +69,6 @@ export const styles = stylex.create({
   },
   side: { display: "flex", flexDirection: "column", gap: 12, minWidth: 0 },
   noCards: { margin: 0, padding: "28px 20px", borderRadius: 15, borderWidth: 1, borderStyle: "dashed", borderColor: colors.border, color: colors.mutedForeground, fontSize: 13, textAlign: "center" },
-  gauges: {
-    display: "grid",
-    gridTemplateColumns: { default: "repeat(4, minmax(0, 1fr))", "@media (max-width: 520px)": "repeat(2, minmax(0, 1fr))" },
-    gap: 12,
-  },
-  cards: {
-    display: "grid",
-    gridTemplateColumns: {
-      default: "repeat(3, minmax(0, 1fr))",
-      "@media (max-width: 1100px)": "repeat(2, minmax(0, 1fr))",
-      "@media (max-width: 620px)": "1fr",
-    },
-    gridAutoFlow: "dense",
-    gap: 12,
-  },
   card: {
     display: "flex",
     flexDirection: "column",
@@ -94,8 +79,6 @@ export const styles = stylex.create({
     backgroundColor: colors.card,
     border: `1px solid ${colors.border}`,
   },
-  full: { gridColumn: "1 / -1", minHeight: 0 },
-  wide: { gridColumn: { default: "span 2", "@media (max-width: 620px)": "auto" } },
   cardHead: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 },
   cardTitle: { display: "flex", alignItems: "center", gap: 8, margin: 0, fontSize: 15, fontWeight: 600 },
   cardAside: { color: colors.mutedForeground, fontSize: 12 },
