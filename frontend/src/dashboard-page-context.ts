@@ -6,14 +6,14 @@ import type { useJournal } from "./overview/use-journal";
 export type DashboardPageContext = {
   date: string;
   isToday: boolean;
+  onLogFood: () => void;
   onEditFood: (entry: FoodEntry) => void;
   // Opens the meal editor with the day's foods in it.
   onSaveMeal: () => void;
   foodDelete: ReturnType<typeof useIdempotentDelete<FoodEntry>>;
   journal: ReturnType<typeof useJournal>;
   onManageSupplements: () => void;
-  customizingCards: boolean;
-  onCustomizingCardsChange: (open: boolean) => void;
+  onCustomizeCards: () => void;
 };
 
 export const dashboardPageContext = createContext<DashboardPageContext | null>(null);

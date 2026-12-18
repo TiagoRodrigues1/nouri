@@ -31,7 +31,14 @@ export function Progress() {
   const exercise = exercises.find((candidate) => candidate.key === selected) ?? exercises[0];
 
   if (!exercise) {
-    return <p {...stylex.props(styles.status)}>No strength exercises logged by this day. Log a strength workout with its exercises to follow them here.</p>;
+    return (
+      <div className="progress-empty">
+        <ChartColumn size={34} />
+        <strong>No strength sessions yet</strong>
+        <p>Log a set to track weight and reps over time.</p>
+        <Button asChild><Link to="/workouts">View routines</Link></Button>
+      </div>
+    );
   }
 
   // Bodyweight exercises have no weight to chart, so they follow total reps instead.

@@ -17,7 +17,6 @@ export const styles = stylex.create({
     color: colors.foreground,
     fontSize: 16,
     fontWeight: 600,
-    textDecoration: { default: "none", ":hover": "underline" },
   },
   routineTop: { display: "flex", alignItems: "start", justifyContent: "space-between", gap: 12 },
   routineText: { display: "grid", gap: 6, minWidth: 0 },

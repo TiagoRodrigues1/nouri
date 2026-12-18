@@ -12,8 +12,8 @@ import { unitLabels } from "../lib/food-text";
 import { everyDay } from "../lib/saved-meals";
 import { dailyDays } from "../lib/weekdays";
 import { totalNutrients } from "../../../src/food/contract";
-import { currentTime, localDate, recentDayLabel, timeZone } from "../lib/time";
-import { useMealDaily, useSavedMeals } from "../lib/use-saved-meals";
+import { occurredAt, currentTime, localDate, recentDayLabel, timeZone } from "../lib/time";
+import { useLogMeal, useMealDaily, useSavedMeals } from "../lib/use-saved-meals";
 import { Bone, Loading } from "../loading";
 import { queryFallback } from "../query-status";
 import { styles } from "./meals-styles";
@@ -33,16 +33,13 @@ export function MealsPage() {
           </Button>
         )}
       </header>
-      <p {...stylex.props(styles.intro)}>
-        Build the meals you eat often, then log them in one step from + Log, Food, Meals. A daily meal is already on the log of each day it's set for.
-      </p>
       {!meals || query.isError ? (
         queryFallback(query, <MealsSkeleton />, styles.hint)
       ) : meals.length === 0 ? (
         <div {...stylex.props(styles.empty)}>
           <CookingPot size={28} />
           <p {...stylex.props(styles.emptyTitle)}>No meals yet</p>
-          <p {...stylex.props(styles.hint)}>Add the foods of a usual breakfast or lunch once, and log it with one tap from then on.</p>
+          <p {...stylex.props(styles.hint)}>Save a group of foods to log together or schedule for later.</p>
           <Button asChild>
             <Link to="/meals/new" search={{}}><Plus size={16} /> Create a meal</Link>
           </Button>
@@ -83,13 +80,21 @@ function MealGrid({ meals }: { meals: ListedMeal[] }) {
 }
 
 function MealCard({ meal }: { meal: ListedMeal }) {
+  const log = useLogMeal(() => {});
+
+  function logToday() {
+    const items = meal.items.map(({ id, food }) => ({ id, amount: food.quantity.amount }));
+
+    log.mutate({ meal, input: { occurredAt: occurredAt(localDate(new Date()), currentTime()), timeZone, items } });
+  }
+
   const { kcal, proteinG, carbsG, fatG } = totalNutrients(meal.items.map(({ food }) => food.nutrients));
 
   return (
     <Card {...stylex.props(styles.card)}>
       <div {...stylex.props(styles.cardBody)}>
         <div {...stylex.props(styles.cardTop)}>
-          <Link to="/meals/$mealId" params={{ mealId: meal.id }} {...stylex.props(styles.mealName)}>{meal.name}</Link>
+          <h2 {...stylex.props(styles.mealName)}>{meal.name}</h2>
           <p {...stylex.props(styles.energy)}>{format(kcal)}<span {...stylex.props(styles.energyUnit)}>kcal</span></p>
         </div>
         <div {...stylex.props(styles.macros)}>
@@ -100,10 +105,11 @@ function MealCard({ meal }: { meal: ListedMeal }) {
         <p {...stylex.props(styles.foods)}>
           {meal.items.map(({ food }) => `${food.name} ${format(food.quantity.amount)} ${unitLabels[food.quantity.unit]}`).join(" · ")}
         </p>
+        <DailyToggle meal={meal} />
         {meal.lastLogged && <p {...stylex.props(styles.lastLogged)}>Last logged {recentDayLabel(meal.lastLogged)}</p>}
       </div>
       <div {...stylex.props(styles.cardFooter)}>
-        <DailyToggle meal={meal} />
+        <Button size="sm" disabled={log.isPending} onClick={logToday}><Plus /> Log today</Button>
         <Button asChild variant="ghost" size="sm">
           <Link to="/meals/$mealId" params={{ mealId: meal.id }} aria-label={`Edit ${meal.name}`}>Edit</Link>
         </Button>

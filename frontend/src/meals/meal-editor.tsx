@@ -118,13 +118,10 @@ function MealEditor({ meal, initialRows, from }: { meal: ListedMeal | null; init
 
   return (
     <>
-      <BackLink />
       <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.headline)}>{meal ? meal.name : "New meal"}</h1>
       </header>
-      <p {...stylex.props(styles.intro)}>
-        {from ? `Starting from the foods of ${dateLabel(from)}. Remove what doesn't belong and adjust the amounts.` : "Add foods from your recent foods, the catalog, a barcode, or a label."}
-      </p>
+      {from && <p {...stylex.props(styles.intro)}>Foods from {dateLabel(from)}</p>}
       <div {...stylex.props(styles.editor)}>
         <Card {...stylex.props(styles.panel)}>
           <form {...stylex.props(styles.form)} onSubmit={submit}>
@@ -242,7 +239,6 @@ function Total({ label, value }: { label: string; value: string }) {
 function EditorSkeleton({ label }: { label: string }) {
   return (
     <Loading label={label}>
-      <BackLink />
       <header {...stylex.props(styles.header)}><Bone width={220} height={36} /></header>
       <div {...stylex.props(styles.intro)}><Bone width="40%" height={12} /></div>
       <div {...stylex.props(styles.editor)}>

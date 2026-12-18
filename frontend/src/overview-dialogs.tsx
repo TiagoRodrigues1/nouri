@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
+import { JournalPanel } from "./journal-panel";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -61,13 +61,11 @@ type RecordDialogProps<Input> = FormProps<Input> & {
 // The form mounts only while the dialog is open, so each opening starts from empty fields and the current time.
 function RecordDialog({ open, onOpenChange, title, description, children }: Pick<RecordDialogProps<unknown>, "open" | "onOpenChange"> & { title: string; description: string; children: ReactNode }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>{title}</DialogTitle>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>{description}</DialogDescription>
-        {children}
-      </DialogContent>
-    </Dialog>
+    <JournalPanel open={open} onOpenChange={onOpenChange}>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>{title}</h2>
+      <p {...stylex.props(formStyles.dialogDescription)}>{description}</p>
+      {children}
+    </JournalPanel>
   );
 }
 

@@ -1,3 +1,4 @@
+import { JournalPanel } from "../journal-panel";
 import * as stylex from "@stylexjs/stylex";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -71,7 +72,7 @@ function LiveLog({ session, workout }: { session: Session; workout: WorkoutSessi
     <div {...stylex.props(styles.page)}>
       <header {...stylex.props(pageStyles.header)}>
         <h1 {...stylex.props(pageStyles.headline)}>{session.title}</h1>
-        <Button onClick={() => setFinishing(true)}>Finish</Button>
+        {!finishing && <Button onClick={() => setFinishing(true)}>Finish</Button>}
       </header>
       <div {...stylex.props(styles.stats)} aria-label="Workout so far">
         <Stat label="Time" value={clockLabel(stats.elapsedSeconds)} clock />
@@ -90,7 +91,6 @@ function LiveLog({ session, workout }: { session: Session; workout: WorkoutSessi
           onReplace={() => setPicking({ kind: "replace", exerciseId: exercise.id })}
         />
       ))}
-      {session.exercises.length === 0 && <p {...stylex.props(pageStyles.noFoods)}>Add the exercises you are doing.</p>}
       <Button variant="outline" disabled={frozen || session.exercises.length >= maxRoutineExercises} onClick={() => setPicking({ kind: "add" })}>
         <Plus size={16} /> Add exercise
       </Button>
@@ -237,12 +237,10 @@ type FinishDialogProps = { open: boolean; onOpenChange: (open: boolean) => void;
 // the only ways on are Retry, which cannot log it twice, and Discard.
 function FinishDialog({ open, onOpenChange, session, doneSets, workout }: FinishDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Finish {session.title}</DialogTitle>
-        {open && <FinishBody onClose={() => onOpenChange(false)} session={session} doneSets={doneSets} workout={workout} />}
-      </DialogContent>
-    </Dialog>
+    <JournalPanel open={open} onOpenChange={onOpenChange}>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>Finish {session.title}</h2>
+      {open && <FinishBody onClose={() => onOpenChange(false)} session={session} doneSets={doneSets} workout={workout} />}
+    </JournalPanel>
   );
 }
 
@@ -266,7 +264,7 @@ function FinishBody({ onClose, session, doneSets, workout }: { onClose: () => vo
   if (doneSets === 0) {
     return (
       <>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>No sets are ticked yet, so there is nothing to log.</DialogDescription>
+        <p {...stylex.props(formStyles.dialogDescription)}>No sets are ticked yet, so there is nothing to log.</p>
         <DialogFooter>
           <Button variant="ghost" {...stylex.props(styles.danger)} onClick={workout.discard}>Discard workout</Button>
           <Button variant="outline" onClick={onClose}>Keep going</Button>
@@ -278,9 +276,9 @@ function FinishBody({ onClose, session, doneSets, workout }: { onClose: () => vo
   if (session.finish) {
     return (
       <>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
+        <p {...stylex.props(formStyles.dialogDescription)}>
           {finish.isPending ? "Saving your workout…" : "Your workout may not have been saved. Retry sends it again, and it is never logged twice."}
-        </DialogDescription>
+        </p>
         <DialogFooter>
           <Button variant="ghost" {...stylex.props(styles.danger)} disabled={finish.isPending} onClick={workout.discard}>Discard workout</Button>
           <Button disabled={finish.isPending} onClick={() => void saved(finish.retry())}>{finish.isPending ? "Saving…" : "Retry"}</Button>

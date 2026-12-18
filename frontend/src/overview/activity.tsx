@@ -13,11 +13,16 @@ export function ActivitySection({ sports, busy, onDelete, activity, heartRate, s
   return (
     <Section
       title="Activity"
-      description="Workouts you log or import, plus steps, active energy, and heart rate from your wearables."
+      description="Workouts and wearable data"
       icon={<Footprints size={18} />}
       color={colors.activity}
     >
       <WorkoutsTile sports={sports} busy={busy} onDelete={onDelete} />
+      {!activity && !heartRate ? (
+        <Tile title="Wearables" icon={<HeartPulse size={16} />} wide>
+          <Empty>Sync a wearable in Settings to see steps, active energy and heart rate.</Empty>
+        </Tile>
+      ) : <>
       <Tile title="Steps" icon={<Footprints size={16} />} aside={stepsGoal !== undefined && `${format(stepsGoal)} goal`} wide>
         <Value value={format(activity?.steps)} unit={activity?.steps == null ? undefined : "steps"} />
         {stepsGoal !== undefined && <Progress value={activity?.steps ?? 0} max={stepsGoal} color={colors.activity} aria-label="Steps against your goal" />}
@@ -31,6 +36,7 @@ export function ActivitySection({ sports, busy, onDelete, activity, heartRate, s
         <Value value={format(heartRate?.restingBpm)} unit={heartRate?.restingBpm == null ? undefined : "bpm resting"} />
         <HeartRateRange heartRate={heartRate} />
       </Tile>
+      </>}
     </Section>
   );
 }

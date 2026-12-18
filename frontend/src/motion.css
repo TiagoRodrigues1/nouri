@@ -203,3 +203,11 @@
     animation: fade-in 150ms var(--ease-ui-out);
   }
 }
+
+:root { --ease-press: cubic-bezier(0.23, 1, 0.32, 1); }
+.water-line button { transition:transform 160ms var(--ease-press); }
+.water-line button:active:not(:focus-visible) { transform:scale(.97); }
+@media (prefers-reduced-motion:reduce) {
+  .water-line button { transition:opacity 160ms ease; }
+  .water-line button:active:not(:focus-visible) { transform:none; opacity:.75; }
+}

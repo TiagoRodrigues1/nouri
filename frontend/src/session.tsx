@@ -7,7 +7,6 @@ import { RouterProvider } from "@tanstack/react-router";
 import { UtensilsCrossed } from "lucide-react";
 import { router } from "./router";
 import { Toaster } from "./components/ui/sonner";
-import { styles as shell } from "./dashboard-styles";
 import { colors } from "./theme.stylex";
 
 // The server adds the publishable key to the page, so one build serves any Clerk instance.
@@ -21,10 +20,7 @@ export function Session() {
     <ClerkProvider publishableKey={publishableKey} appearance={appearance} afterSignOutUrl="/">
       <Show when="signed-out">
         <main {...stylex.props(styles.page)}>
-          <p {...stylex.props(shell.brand)}>
-            <span {...stylex.props(shell.brandIcon)}><UtensilsCrossed size={17} strokeWidth={2.5} /></span>
-            NOURI
-          </p>
+          <p className="wordmark"><UtensilsCrossed size={21} strokeWidth={2.5} />Nouri</p>
           <SignIn routing="hash" withSignUp />
         </main>
       </Show>

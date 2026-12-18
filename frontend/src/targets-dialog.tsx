@@ -1,7 +1,6 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState, type FormEvent } from "react";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -18,7 +17,7 @@ import { queryStatus } from "./query-status";
 
 type TargetKey = keyof Targets;
 
-const groupTitles = ["NUTRITION", "ACTIVITY", "BODY AND SLEEP"] as const;
+const groupTitles = ["Nutrition", "Activity", "Body and sleep"] as const;
 
 // `scale` converts the unit shown in the form to the unit the API stores: sleep is entered in hours.
 // `precision` is the decimal places the API stores; `optional` fields save an empty input as null.
@@ -35,18 +34,18 @@ type Field = {
 
 // Keyed by target so adding one to the contract fails to compile until the form can edit it.
 const fields = {
-  kcal: { group: "NUTRITION", label: "Energy", unit: "kcal", step: 1, limits: targetLimits.kcal },
-  proteinG: { group: "NUTRITION", label: "Protein", unit: "g", step: 1, limits: targetLimits.proteinG },
-  carbsG: { group: "NUTRITION", label: "Carbs", unit: "g", step: 1, limits: targetLimits.carbsG },
-  fatG: { group: "NUTRITION", label: "Fat", unit: "g", step: 1, limits: targetLimits.fatG },
-  waterMl: { group: "NUTRITION", label: "Water", unit: "ml", step: 1, limits: targetLimits.waterMl },
-  fastingHours: { group: "NUTRITION", label: "Fasting", unit: "h", step: 1, limits: targetLimits.fastingHours },
-  steps: { group: "ACTIVITY", label: "Steps", unit: "per day", step: 1, limits: targetLimits.steps },
-  burnedKcal: { group: "ACTIVITY", label: "Move", unit: "kcal", step: 1, limits: targetLimits.burnedKcal },
-  exerciseMinutes: { group: "ACTIVITY", label: "Exercise", unit: "min", step: 1, limits: targetLimits.exerciseMinutes },
-  workouts: { group: "ACTIVITY", label: "Workouts", unit: "per day", step: 1, limits: targetLimits.workouts },
-  sleepMinutes: { group: "BODY AND SLEEP", label: "Sleep", unit: "h", step: 0.25, scale: 60, limits: targetLimits.sleepMinutes },
-  weightKg: { group: "BODY AND SLEEP", label: "Goal weight", unit: "kg", step: 0.1, precision: 1, optional: true, limits: targetLimits.weightKg },
+  kcal: { group: "Nutrition", label: "Energy", unit: "kcal", step: 1, limits: targetLimits.kcal },
+  proteinG: { group: "Nutrition", label: "Protein", unit: "g", step: 1, limits: targetLimits.proteinG },
+  carbsG: { group: "Nutrition", label: "Carbs", unit: "g", step: 1, limits: targetLimits.carbsG },
+  fatG: { group: "Nutrition", label: "Fat", unit: "g", step: 1, limits: targetLimits.fatG },
+  waterMl: { group: "Nutrition", label: "Water", unit: "ml", step: 1, limits: targetLimits.waterMl },
+  fastingHours: { group: "Nutrition", label: "Fasting", unit: "h", step: 1, limits: targetLimits.fastingHours },
+  steps: { group: "Activity", label: "Steps", unit: "per day", step: 1, limits: targetLimits.steps },
+  burnedKcal: { group: "Activity", label: "Move", unit: "kcal", step: 1, limits: targetLimits.burnedKcal },
+  exerciseMinutes: { group: "Activity", label: "Exercise", unit: "min", step: 1, limits: targetLimits.exerciseMinutes },
+  workouts: { group: "Activity", label: "Workouts", unit: "per day", step: 1, limits: targetLimits.workouts },
+  sleepMinutes: { group: "Body and sleep", label: "Sleep", unit: "h", step: 0.25, scale: 60, limits: targetLimits.sleepMinutes },
+  weightKg: { group: "Body and sleep", label: "Goal weight", unit: "kg", step: 0.1, precision: 1, optional: true, limits: targetLimits.weightKg },
 } satisfies Record<TargetKey, Field>;
 
 // SAFETY: `fields` satisfies Record<TargetKey, Field>, so its keys are exactly the target keys.
@@ -72,34 +71,30 @@ function stored({ scale = 1, precision = 0, optional }: Field, input: string): n
   return Math.round(Number(input) * scale * factor) / factor;
 }
 
-type TargetsDialogProps = { open: boolean; onOpenChange: (open: boolean) => void };
-
-export function TargetsDialog({ open, onOpenChange }: TargetsDialogProps) {
+export function TargetsDialog({ onSaved }: { onSaved: () => void }) {
   // Changes take effect today, so the form edits and saves the set in force on today's date.
   const today = localDate(new Date());
-  const query = useTargetsQuery(today, open);
+  const query = useTargetsQuery(today);
   // Saving replaces the whole set, so the form waits for the saved targets rather than seeding from defaults.
   const targets = query.data?.targets;
   const status = targets ? null : queryStatus(query, "Loading your targets…");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Targets</DialogTitle>
-        <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
-          The daily goals your days are measured against. Changes apply from today; earlier days keep the targets they had.
-        </DialogDescription>
-        {status && (
-          <p {...stylex.props(query.isError ? formStyles.connectionError : formStyles.dialogDescription)} role={query.isError ? "alert" : undefined}>{status}</p>
-        )}
-        {/* Keyed by day, so a form left open past midnight restarts from the new day's targets. */}
-        {targets && <TargetsForm key={today} date={today} targets={targets} onSaved={() => onOpenChange(false)} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <h2 {...stylex.props(formStyles.dialogTitle)}>Targets</h2>
+      <p {...stylex.props(formStyles.dialogDescription)}>
+        Changes apply from today. Past days keep their original goals.
+      </p>
+      {status && (
+        <p {...stylex.props(query.isError ? formStyles.connectionError : formStyles.dialogDescription)} role={query.isError ? "alert" : undefined}>{status}</p>
+      )}
+      {/* Keyed by day, so a form left open past midnight restarts from the new day's targets. */}
+      {targets && <TargetsForm key={today} date={today} targets={targets} onSaved={onSaved} />}
+    </>
   );
 }
 
-// Mounted only while the dialog is open, so each opening starts from the targets in force today.
+// Each visit starts from the targets in force today.
 function TargetsForm({ date, targets, onSaved }: { date: string; targets: Targets; onSaved: () => void }) {
   const [draft, setDraft] = useState(() => draftFrom(targets));
   const [invalid, setInvalid] = useState("");
@@ -126,11 +121,14 @@ function TargetsForm({ date, targets, onSaved }: { date: string; targets: Target
 
   return (
     <form {...stylex.props(formStyles.formStack)} onSubmit={submit}>
-      <ProfileSuggestion date={date} onSuggest={(suggested) => setDraft((current) => ({ ...current, ...draftFrom(suggested) }))} />
+      <details className="profile-suggestion">
+        <summary>Suggest targets from my profile</summary>
+        <ProfileSuggestion date={date} onSuggest={(suggested) => setDraft((current) => ({ ...current, ...draftFrom(suggested) }))} />
+      </details>
       {groups.map((group) => (
         <fieldset key={group.title} {...stylex.props(styles.group)}>
-          <legend {...stylex.props(formStyles.formSubhead)}>{group.title}</legend>
-          <div {...stylex.props(formStyles.manualGrid)}>
+          <legend>{group.title}</legend>
+          <div className="target-grid">
             {group.fields.map(({ key, label, unit, step, limits, scale = 1, optional }) => (
               <div key={key}>
                 <Label htmlFor={`target-${key}`} {...stylex.props(formStyles.formLabel)}>{label} ({unit})</Label>
@@ -154,7 +152,7 @@ function TargetsForm({ date, targets, onSaved }: { date: string; targets: Target
       {(invalid || save.error) && (
         <p {...stylex.props(formStyles.connectionError)} role="alert">{invalid || save.error?.message}</p>
       )}
-      <div {...stylex.props(formStyles.dialogActions, styles.actions)}>
+      <div className="settings-actions">
         <Button type="button" variant="ghost" onClick={() => setDraft(draftFrom(defaultTargets))}>
           Restore defaults
         </Button>
@@ -222,7 +220,7 @@ function ProfileSuggestion({ date, onSuggest }: ProfileSuggestionProps) {
 
   return (
     <fieldset {...stylex.props(styles.group)}>
-      <legend {...stylex.props(formStyles.formSubhead)}>SUGGEST FROM PROFILE</legend>
+      <legend className="sr-only">Profile</legend>
       {status && (
         <p {...stylex.props(query.isError ? formStyles.connectionError : formStyles.dialogDescription)} role={query.isError ? "alert" : undefined}>{status}</p>
       )}
@@ -335,5 +333,4 @@ function ProfileFields({ date, view, onSuggest }: { date: string; view: ProfileV
 
 const styles = stylex.create({
   group: { border: "none", margin: 0, padding: 0, display: "grid", gap: 10 },
-  actions: { justifyContent: "space-between" },
 });

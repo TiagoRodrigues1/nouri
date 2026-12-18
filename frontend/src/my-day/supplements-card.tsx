@@ -1,5 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
-import { Check, Pill, Settings2, Trash2 } from "lucide-react";
+import { Check, Pill, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { colors } from "../theme.stylex";
 import { styles as cardStyles } from "../my-day-styles";
@@ -27,19 +27,12 @@ export function SupplementsCard({ day, pending, arrived, onTake, onRemove, onMan
           <Pill size={17} /> Supplements
         </h2>
         <span {...stylex.props(styles.head)}>
+          {empty && <Button variant="ghost" size="sm" onClick={onManage}>Set up</Button>}
           {total > 0 ? <span {...stylex.props(cardStyles.cardAside)}>{taken} of {total} taken</span>
             : rows.length > 0 && <span {...stylex.props(cardStyles.cardAside)}>Nothing due</span>}
-          <Button variant="ghost" size="icon" {...stylex.props(cardStyles.entryAction)} aria-label="Edit your supplements" title="Edit your supplements" onClick={onManage}>
-            <Settings2 size={15} />
-          </Button>
         </span>
       </div>
-      {empty ? (
-        <div {...stylex.props(styles.empty)}>
-          <p {...stylex.props(styles.emptyText)}>No supplements on your list for this day.</p>
-          <Button type="button" variant="outline" size="sm" onClick={onManage}>Add supplements</Button>
-        </div>
-      ) : (
+      {!empty && (
         <ul {...stylex.props(styles.list)} aria-label="Your supplements">
           {rows.map(({ supplement, last, offDay, complete, dosesLeft, timesLabel, meta, markLabel, unmarkLabel }) => (
             <li key={supplement.id} {...stylex.props(styles.row)}>
@@ -86,21 +79,6 @@ const styles = stylex.create({
   // In a narrow card the count and settings button drop under the title instead of spilling past the edge.
   headRow: { flexWrap: "wrap", rowGap: 4 },
   head: { display: "flex", alignItems: "center", gap: 6, marginLeft: "auto", whiteSpace: "nowrap" },
-  empty: {
-    flex: 1,
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: colors.border,
-    padding: 16,
-    textAlign: "center",
-  },
-  emptyText: { margin: 0, color: colors.mutedForeground, fontSize: 12 },
   list: { listStyle: "none", margin: 0, padding: 0, maxHeight: 220, overflowY: "auto" },
   row: {
     display: "flex",

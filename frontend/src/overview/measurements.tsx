@@ -51,6 +51,7 @@ export function MeasurementsSection({ date, measurements, weightGoalKg, photos, 
       icon={<Ruler size={18} />}
       color={colors.measurements}
     >
+      {Object.values(latest).some(Boolean) || measurements.entries.length || weightGoalKg !== null ? <>
       <Tile
         title="Weight"
         icon={<Scale size={16} />}
@@ -103,6 +104,11 @@ export function MeasurementsSection({ date, measurements, weightGoalKg, photos, 
           </ul>
         )}
       </Tile>
+      </> : (
+        <Tile title="Body measurements" icon={<Scale size={16} />} wide>
+          <Empty>Use Log to record weight, height, body fat or waist.</Empty>
+        </Tile>
+      )}
       <PhotosTile photos={photos} busy={busy} onUpload={onUpload} onDelete={onDeletePhoto} />
     </Section>
   );

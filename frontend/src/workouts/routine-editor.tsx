@@ -106,11 +106,10 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
 
   return (
     <>
-      <BackLink />
       <header {...stylex.props(pageStyles.header)}>
         <h1 {...stylex.props(pageStyles.headline)}>{routine ? routine.name : "New routine"}</h1>
       </header>
-      <p {...stylex.props(pageStyles.intro)}>Choose the exercises, then the sets and the reps to aim for in each: a number like 8, or a range like 8-12.</p>
+      <p {...stylex.props(pageStyles.intro)}>Set a rep target per set, such as 8 or 8–12.</p>
       <form {...stylex.props(styles.page)} onSubmit={submit}>
         <div>
           <Label {...stylex.props(formStyles.formLabel)} htmlFor="routine-name">Routine name</Label>
@@ -209,7 +208,6 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
 function EditorSkeleton() {
   return (
     <Loading label="Loading the routine…">
-      <BackLink />
       <header {...stylex.props(pageStyles.header)}><Bone width={220} height={36} /></header>
       <div {...stylex.props(styles.page)}>
         <Bone width="100%" height={40} />

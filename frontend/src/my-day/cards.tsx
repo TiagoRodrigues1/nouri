@@ -1,41 +1,53 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RingsBodySkeleton } from "./skeletons";
-import { Activity, Clock3, Droplet, PieChart, Timer, Trash2, Trophy, Utensils } from "lucide-react";
+import { Activity, Clock3, Droplet, Timer, Trash2, Trophy, Utensils } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { colors } from "../theme.stylex";
 import { styles } from "../my-day-styles";
+import { energyProgress } from "../lib/energy-progress";
 import { clock, entryHour } from "../lib/time";
 import { workoutSummaryQueryOptions } from "../lib/day-query";
 import { format, type FoodEntry, type Targets, type WaterEntry } from "../lib/api";
-import { ActivityRings, Bottle, Donut, Ring, type ActivityRing } from "./charts";
+import { ActivityRings, Ring, type ActivityRing } from "./charts";
 import { WaterQuickAdd } from "./water-quick-add";
 
-type GaugeProps = {
-  icon: ReactNode;
-  label: string;
-  unit: string;
-  value: number | null | undefined;
-  target: number;
-  color: string;
-};
+export function EnergyDial({ value, entryCount, goal }: { value: number | null | undefined; entryCount: number; goal: number }) {
+  const progress = energyProgress(value, entryCount, goal);
 
-export function Gauge({ icon, label, unit, value, target, color }: GaugeProps) {
   return (
-    <div {...stylex.props(styles.gauge)}>
-      <div {...stylex.props(styles.ringWrap)}>
-        <Ring size={72} stroke={6} share={(value ?? 0) / target} color={color} sweep={0.75} />
-        <span {...stylex.props(styles.ringCenter, styles.gaugeIcon)}>{icon}</span>
-      </div>
-      <span {...stylex.props(styles.gaugeValue)}>
-        {format(value)}
-        <span {...stylex.props(styles.gaugeUnit)}>{unit}</span>
-      </span>
-      <span {...stylex.props(styles.gaugeLabel)}>
-        {label} · {format(target)}
-        {unit === "kcal" ? "" : unit}
-      </span>
+    <div className="dial">
+      <svg viewBox="0 0 220 184" aria-hidden>
+        {Array.from({ length: 63 }, (_, index) => (
+          <path key={index} d="M110 10v17" transform={`rotate(${-133 + index * 266 / 62} 110 110)`}
+            stroke={progress && index / 63 < progress.share ? "var(--dial-fill)" : "var(--dial-track)"} strokeWidth="5" strokeLinecap="round" />
+        ))}
+      </svg>
+      {progress ? (
+        <>
+          <strong>{format(Math.abs(progress.remaining))}</strong>
+          <span>kcal {progress.remaining < 0 ? "over" : "left"}</span>
+          <small>{format(progress.consumed)} of {format(goal)} kcal</small>
+        </>
+      ) : (
+        <>
+          <strong>—</strong>
+          <span>kcal unknown</span>
+          <small>Goal {format(goal)} kcal</small>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function Gauge({ label, value, target, color }: {
+  label: string; value: number | null | undefined; target: number; color: string;
+}) {
+  return (
+    <div className="macro">
+      <div><b>{label}</b><span>{format(value, 1)} / {format(target)} g</span></div>
+      <div className="macro-track"><i style={{ background: color, width: Math.min(100, (value ?? 0) / target * 100) + "%" }} /></div>
     </div>
   );
 }
@@ -89,56 +101,6 @@ export function WindowCard({ first, last }: { first: Date | undefined; last: Dat
   );
 }
 
-// Energy per gram, used to show how each macro splits the day's energy.
-const kcalPerGram = { proteinG: 4, carbsG: 4, fatG: 9 } as const;
-
-type MixProps = {
-  kcal: number | null | undefined;
-  proteinG: number | null | undefined;
-  carbsG: number | null | undefined;
-  fatG: number | null | undefined;
-};
-
-export function MixCard({ kcal, proteinG, carbsG, fatG }: MixProps) {
-  const parts = [
-    { label: "Protein", kcal: (proteinG ?? 0) * kcalPerGram.proteinG, color: colors.protein },
-    { label: "Carbs", kcal: (carbsG ?? 0) * kcalPerGram.carbsG, color: colors.carbs },
-    { label: "Fat", kcal: (fatG ?? 0) * kcalPerGram.fatG, color: colors.fat },
-  ];
-
-  const total = parts.reduce((sum, part) => sum + part.kcal, 0);
-  const share = (kcal: number) => (total ? Math.round((kcal / total) * 100) : 0);
-
-  return (
-    <section {...stylex.props(styles.card)}>
-      <div {...stylex.props(styles.cardHead)}>
-        <h2 {...stylex.props(styles.cardTitle, styles.mix)}>
-          <PieChart size={17} /> Energy mix
-        </h2>
-        <span {...stylex.props(styles.cardAside)}>from macros</span>
-      </div>
-      <div {...stylex.props(styles.cardBody, styles.ringBody)}>
-        <div {...stylex.props(styles.ringWrap)}>
-          <Donut size={112} stroke={14} parts={parts.map((part) => ({ value: part.kcal, color: part.color }))} />
-          <span {...stylex.props(styles.ringCenter, styles.ringStack)}>
-            <span {...stylex.props(styles.ringStackValue)}>{total ? format(kcal ?? total) : "—"}</span>
-            <span {...stylex.props(styles.ringStackUnit)}>kcal</span>
-          </span>
-        </div>
-        <div {...stylex.props(styles.mixRows)}>
-          {parts.map((part) => (
-            <div key={part.label} {...stylex.props(styles.mixRow)}>
-              <span {...stylex.props(styles.swatch(part.color))} />
-              <span {...stylex.props(styles.mixLabel)}>{part.label}</span>
-              <span {...stylex.props(styles.mixValue)}>{total ? `${share(part.kcal)}%` : "—"}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 // The Move ring counts the estimates that were recorded; a workout without one adds nothing.
 export function ActivityCard({ date, targets }: { date: string; targets: Targets }) {
   const query = useQuery(workoutSummaryQueryOptions(date));
@@ -157,12 +119,12 @@ export function ActivityCard({ date, targets }: { date: string; targets: Targets
       </div>
       {query.isPending ? <RingsBodySkeleton /> : <div {...stylex.props(styles.cardBody, styles.ringBody)}>
         <ActivityRings rings={rings} size={112} stroke={12} />
-        <div {...stylex.props(styles.mixRows)}>
+        <div {...stylex.props(styles.activityRows)}>
           {rings.map((ring) => (
-            <div key={ring.label} {...stylex.props(styles.mixRow)}>
+            <div key={ring.label} {...stylex.props(styles.activityRow)}>
               <span {...stylex.props(styles.swatch(ring.color))} />
-              <span {...stylex.props(styles.mixLabel)}>{ring.label}</span>
-              <span {...stylex.props(styles.mixValue)}>
+              <span {...stylex.props(styles.activityLabel)}>{ring.label}</span>
+              <span {...stylex.props(styles.activityValue)}>
                 {format(ring.value)}/{format(ring.goal)}
                 {ring.unit && <span {...stylex.props(styles.ringGoalUnit)}> {ring.unit}</span>}
               </span>
@@ -246,18 +208,6 @@ export function LargestCard({ entries, totalKcal }: { entries: FoodEntry[]; tota
   );
 }
 
-function waterProgress(totalMl: number, goalMl: number): string {
-  if (totalMl >= goalMl) return "Goal reached. Nice work!";
-
-  return `${Math.round((totalMl / goalMl) * 100)}% of your goal · ${format(goalMl - totalMl)} ml to go`;
-}
-
-function previewHint(afterMl: number, goalMl: number): string {
-  if (afterMl >= goalMl) return "→ reaches your goal";
-
-  return `→ ${Math.round((afterMl / goalMl) * 100)}% of your goal`;
-}
-
 type WaterCardProps = {
   goalMl: number;
   entries: WaterEntry[];
@@ -274,29 +224,22 @@ export function WaterCard({ goalMl, entries, totalMl, pending, onAdd, onDelete }
   const total = totalMl ?? 0;
 
   return (
-    <section {...stylex.props(styles.card, styles.wide)} aria-label="Water">
-      <div {...stylex.props(styles.cardHead)}>
-        <h2 {...stylex.props(styles.cardTitle, styles.water)}>
-          <Droplet size={17} /> Water
-        </h2>
-        <span {...stylex.props(styles.cardAside)}>{format(goalMl)} ml goal</span>
+    <section className="water-strip" aria-label="Water">
+      <div className="water-line">
+        <h2><Droplet size={17} />Water</h2>
+        <div className="water-meter">
+          <strong>{format(total)} ml</strong> / {format(goalMl)} ml
+          <div className="water-track">
+            <span style={{ width: Math.min(100, (total + (preview ?? 0)) / goalMl * 100) + "%" }} />
+            <span style={{ width: Math.min(100, total / goalMl * 100) + "%" }} />
+          </div>
+        </div>
+        <WaterQuickAdd preview={preview} pending={pending} onAim={setAimed} onAdd={onAdd} />
       </div>
-      <div {...stylex.props(styles.waterBody)}>
-        <Bottle share={total / goalMl} preview={preview == null ? undefined : (total + preview) / goalMl} />
-        <div {...stylex.props(styles.waterControls)}>
-          <div>
-            <span {...stylex.props(styles.bigValue)}>{format(total)}</span>
-            <span {...stylex.props(styles.bigUnit)}>ml</span>
-            <p {...stylex.props(styles.caption, styles.waterCaption)}>{waterProgress(total, goalMl)}</p>
-          </div>
-          <div>
-            <WaterQuickAdd preview={preview} pending={pending} onAim={setAimed} onAdd={onAdd} />
-            {/* The hint keeps its line while empty, so pointing at a drink never resizes the card. */}
-            <p {...stylex.props(styles.waterHint)}>{preview != null && previewHint(total + preview, goalMl)}</p>
-          </div>
-          {/* The list keeps a fixed height and scrolls, so logging drinks never resizes the card. */}
+      {entries.length > 0 && (
+        <details>
+          <summary>{entries.length} {entries.length === 1 ? "drink" : "drinks"}</summary>
           <ul {...stylex.props(styles.waterList)} aria-label="Logged water">
-            {entries.length === 0 && <li {...stylex.props(styles.waterEmpty)}>No drinks logged yet</li>}
             {entries.toReversed().map((entry) => (
               <li key={entry.id} {...stylex.props(styles.waterRow)}>
                 <time dateTime={entry.occurredAt} {...stylex.props(styles.entryTime)}>{clock.format(new Date(entry.occurredAt))}</time>
@@ -314,8 +257,8 @@ export function WaterCard({ goalMl, entries, totalMl, pending, onAdd, onDelete }
               </li>
             ))}
           </ul>
-        </div>
-      </div>
+        </details>
+      )}
     </section>
   );
 }

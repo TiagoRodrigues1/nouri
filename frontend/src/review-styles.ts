@@ -2,8 +2,8 @@ import * as stylex from "@stylexjs/stylex";
 import { colors } from "./theme.stylex";
 
 export const styles = stylex.create({
-  page: { display: "grid", gap: 14, marginTop: 20 },
-  summary: { margin: 0, color: colors.mutedForeground, fontSize: 13 },
+  page: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 14, marginTop: 20 },
+  summary: { margin: 0, lineHeight: 1.5, maxWidth: "78ch", color: colors.mutedForeground, fontSize: 13 },
   card: { paddingTop: 4, paddingRight: 8, paddingBottom: 4, paddingLeft: 8, gap: 0 },
   dayColumn: { textAlign: "left", fontWeight: 600, color: colors.foreground },
   number: { textAlign: "right", fontVariantNumeric: "tabular-nums" },
