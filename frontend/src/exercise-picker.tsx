@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "./components/ui/command";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "./components/ui/dialog";
+import { InlinePanel } from "./inline-panel";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -18,8 +18,7 @@ import { equipment, muscles } from "../../src/exercises/contract";
 import type { LibraryExercise, Muscle } from "./lib/api";
 
 type ExercisePickerProps = {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   // The workout's date, so Recent shows what was done by then.
   date: string;
   onPick: (name: string) => void;
@@ -35,28 +34,25 @@ const createEquipmentOptions = ["none", ...equipment] as const;
 // The list shows this many matches, and more as it scrolls near its end.
 const rowsPerPage = 50;
 
-// Choose an exercise from the library, or create one. The body mounts only while the picker is open, so each
-// opening starts from an empty search. Render it outside other forms: React bubbles the create form's submit
-// through the portal to any form around it.
-export function ExercisePicker({ open, onOpenChange, date, onPick }: ExercisePickerProps) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent {...stylex.props(styles.dialog)}>
-        {open && <PickerBody date={date} onPick={(name) => { onPick(name); onOpenChange(false); }} />}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PickerBody({ date, onPick }: Pick<ExercisePickerProps, "date" | "onPick">) {
+// Each opening starts with an empty search. Keep the filters while creating a custom exercise.
+export function ExercisePicker({ onClose, date, onPick }: ExercisePickerProps) {
   const [filter, setFilter] = useState<PickerFilter>({ query: "", muscle: null, equipment: null });
   const [creating, setCreating] = useState(false);
 
-  if (creating) {
-    return <CreateExercise initialName={filter.query.trim()} onBack={() => setCreating(false)} onCreated={onPick} />;
+  function pick(name: string) {
+    onPick(name);
+    onClose();
   }
 
-  return <ExerciseList date={date} filter={filter} onFilterChange={setFilter} onPick={onPick} onCreate={() => setCreating(true)} />;
+  return (
+    <InlinePanel title={creating ? "Create an exercise" : "Choose an exercise"} onClose={onClose} focusSearch>
+      {creating ? (
+        <CreateExercise initialName={filter.query.trim()} onBack={() => setCreating(false)} onCreated={pick} />
+      ) : (
+        <ExerciseList date={date} filter={filter} onFilterChange={setFilter} onPick={pick} onCreate={() => setCreating(true)} />
+      )}
+    </InlinePanel>
+  );
 }
 
 function ExerciseList({ date, filter, onFilterChange, onPick, onCreate }: { date: string; filter: PickerFilter; onFilterChange: (filter: PickerFilter) => void; onPick: (name: string) => void; onCreate: () => void }) {
@@ -101,9 +97,8 @@ function ExerciseList({ date, filter, onFilterChange, onPick, onCreate }: { date
 
   return (
     <>
-      <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Choose an exercise</DialogTitle>
-      <DialogDescription {...stylex.props(formStyles.dialogDescription)}>Search the library, or create an exercise of your own.</DialogDescription>
-      <Command shouldFilter={false} loop>
+      <p {...stylex.props(formStyles.dialogDescription)}>Search the library, or create an exercise of your own.</p>
+      <Command className="h-auto" shouldFilter={false} loop>
         <CommandInput placeholder="Search exercises" value={filter.query} onValueChange={(query) => changeFilter({ ...filter, query })} aria-label="Search exercises" />
         <div {...stylex.props(styles.filters)}>
           <Select value={filter.muscle ?? "all"} onValueChange={(next) => { const muscle = selectValue(muscleOptions, next, "all"); changeFilter({ ...filter, muscle: muscle === "all" ? null : muscle }); }}>
@@ -157,8 +152,7 @@ function CreateExercise({ initialName, onBack, onCreated }: { initialName: strin
 
   return (
     <>
-      <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Create an exercise</DialogTitle>
-      <DialogDescription {...stylex.props(formStyles.dialogDescription)}>It joins the library, so you can pick it next time.</DialogDescription>
+      <p {...stylex.props(formStyles.dialogDescription)}>It joins the library, so you can pick it next time.</p>
       <form {...stylex.props(formStyles.formStack)} onSubmit={submit}>
         <div>
           <Label htmlFor="custom-exercise-name" {...stylex.props(formStyles.formLabel)}>Name</Label>
@@ -198,7 +192,6 @@ function CreateExercise({ initialName, onBack, onCreated }: { initialName: strin
 }
 
 const styles = stylex.create({
-  dialog: { display: "grid", gap: 12 },
   filters: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, paddingBlock: 8, paddingInline: 4 },
   list: { maxHeight: "min(420px, 50vh)" },
   row: { display: "flex", alignItems: "center", gap: 4 },

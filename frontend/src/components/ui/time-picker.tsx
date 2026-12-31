@@ -120,8 +120,7 @@ export function TimePicker({ id, value, onChange, onNow, onClose }: TimePickerPr
   }
 
   return (
-    // Modal so the hour and minute lists scroll inside a dialog, whose scroll lock blocks everything outside it.
-    <Popover modal open={open} onOpenChange={changeOpen}>
+    <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger id={id} {...stylex.props(styles.trigger)}>
         <Clock size={14} {...stylex.props(styles.icon)} />
         {value}

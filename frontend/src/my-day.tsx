@@ -9,6 +9,7 @@ import { styles } from "./my-day-styles";
 import { styles as dashboardStyles } from "./dashboard-styles";
 import { useDashboardCards } from "./dashboard-cards";
 import { currentTime, entryTime, occurredAt, timeZone } from "./lib/time";
+import { FoodEditor } from "./food-editor";
 import { usePhone } from "./lib/use-phone";
 import { useTargetsQuery } from "./lib/use-targets";
 import { dayQueryOptions, workoutSummaryQueryOptions } from "./lib/day-query";
@@ -33,7 +34,7 @@ type Row =
 
 // The Today page: the day's timeline beside its cards.
 export function MyDay() {
-  const { date, isToday, onEditFood: onEdit, onSaveMeal, foodDelete, journal, onManageSupplements } = useDashboardPage();
+  const { date, isToday, onSaveMeal, foodDelete, journal, onManageSupplements } = useDashboardPage();
   const supplements = useSupplements(date);
   const logAgain = useLogAgain(date);
   const removeMeal = useUndoMealLog();
@@ -124,7 +125,7 @@ export function MyDay() {
       {!targetsFailed && (!targets || !layoutCards) && <span className="sr-only" role="status">Loading your cards…</span>}
       <div className="journal-column">
         {shown.slice(0, split).map(renderCard)}
-        <Timeline
+        <Timeline key={date}
           entries={entries}
           mealLogs={mealLogs}
           arrived={arrived}
@@ -133,7 +134,6 @@ export function MyDay() {
           status={status}
           busy={busy}
           onLogAgain={logAgain.logAgain}
-          onEdit={onEdit}
           onDelete={onDelete}
           onRemoveMeal={(log) => removeMeal.mutate(log)}
           onSaveMeal={onSaveMeal}
@@ -200,7 +200,6 @@ type TimelineProps = {
   status: ReactNode;
   busy: boolean;
   onLogAgain: (entry: FoodEntry) => void;
-  onEdit: (entry: FoodEntry) => void;
   onDelete: (entry: FoodEntry) => void;
   onRemoveMeal: (log: MealLogRef) => void;
   onSaveMeal: () => void;
@@ -208,9 +207,10 @@ type TimelineProps = {
   arrived: Arrivals;
 };
 
-function Timeline({ entries, mealLogs, arrived, logAgainWhen, loading, status, busy, onLogAgain, onEdit, onDelete, onRemoveMeal, onSaveMeal }: TimelineProps) {
+function Timeline({ entries, mealLogs, arrived, logAgainWhen, loading, status, busy, onLogAgain, onDelete, onRemoveMeal, onSaveMeal }: TimelineProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const rows = timelineRows(entries, mealLogs);
-  const { onLogFood } = useDashboardPage();
+  const { onLogFood, foodPanel } = useDashboardPage();
 
   return (
     <section {...stylex.props(styles.timelinePanel)} aria-label="Day timeline">
@@ -222,9 +222,10 @@ function Timeline({ entries, mealLogs, arrived, logAgainWhen, loading, status, b
               <BookmarkPlus size={14} />
             </Button>
           )}
-          <Button size="sm" onClick={onLogFood}><Plus /> Add food</Button>
+          <Button size="sm" aria-expanded={Boolean(foodPanel)} onClick={onLogFood}><Plus /> Add food</Button>
         </span>
       </header>
+      {foodPanel}
       <div {...stylex.props(styles.timelineBody)}>
         <div {...stylex.props(styles.timelineScroll)}>
           {loading && <TimelineSkeleton />}
@@ -250,29 +251,34 @@ function Timeline({ entries, mealLogs, arrived, logAgainWhen, loading, status, b
                 );
 
               const { entry } = row;
+              const editing = editingId === entry.id;
+              const close = () => setEditingId((current) => current === entry.id ? null : current);
 
               return (
-                <li key={entry.id} {...arrived.rowProps(entry.id)} {...stylex.props(styles.entryRow)}>
-                  <button className="food-item" disabled={busy} aria-label={`Edit ${entry.food.name}`} onClick={() => onEdit(entry)}>
-                    <span {...stylex.props(styles.entryText)}>
-                      <span {...stylex.props(styles.entryName)}>{entry.food.name}</span>
-                      <span {...stylex.props(styles.entryKcal)}>
-                        <time dateTime={entry.occurredAt}>{entryTime(entry)}</time> · {format(entry.food.quantity.amount, 2)} {entry.food.quantity.unit}
+                <li key={entry.id} {...arrived.rowProps(entry.id)}>
+                  <div {...stylex.props(styles.entryRow)}>
+                    <button className="food-item" disabled={busy} aria-label={`Edit ${entry.food.name}`} aria-expanded={editing} onClick={() => setEditingId(editing ? null : entry.id)}>
+                      <span {...stylex.props(styles.entryText)}>
+                        <span {...stylex.props(styles.entryName)}>{entry.food.name}</span>
+                        <span {...stylex.props(styles.entryKcal)}>
+                          <time dateTime={entry.occurredAt}>{entryTime(entry)}</time> · {format(entry.food.quantity.amount, 2)} {entry.food.quantity.unit}
+                        </span>
                       </span>
-                    </span>
-                    <span className="food-energy">{format(entry.food.nutrients.kcal)} kcal</span>
-                  </button>
-                  <DropdownMenu.Root>
-                    <DropdownMenu.Trigger asChild>
-                      <Button variant="ghost" size="icon" disabled={busy} aria-label={`Actions for ${entry.food.name}`}><Ellipsis /></Button>
-                    </DropdownMenu.Trigger>
-                    <DropdownMenu.Portal>
-                      <DropdownMenu.Content className="food-actions" align="end" sideOffset={4}>
-                        <DropdownMenu.Item onSelect={() => onLogAgain(entry)}><RotateCcw /> Log again {logAgainWhen}</DropdownMenu.Item>
-                        <DropdownMenu.Item onSelect={() => onDelete(entry)}><Trash2 /> Delete</DropdownMenu.Item>
-                      </DropdownMenu.Content>
-                    </DropdownMenu.Portal>
-                  </DropdownMenu.Root>
+                      <span className="food-energy">{format(entry.food.nutrients.kcal)} kcal</span>
+                    </button>
+                    <DropdownMenu.Root modal={false}>
+                      <DropdownMenu.Trigger asChild>
+                        <Button variant="ghost" size="icon" disabled={busy} aria-label={`Actions for ${entry.food.name}`}><Ellipsis /></Button>
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content className="food-actions" align="end" sideOffset={4}>
+                          <DropdownMenu.Item onSelect={() => onLogAgain(entry)}><RotateCcw /> Log again {logAgainWhen}</DropdownMenu.Item>
+                          <DropdownMenu.Item onSelect={() => onDelete(entry)}><Trash2 /> Delete</DropdownMenu.Item>
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+                  {editing && <FoodEditor entry={entry} onClose={close} />}
                 </li>
               );
             })}

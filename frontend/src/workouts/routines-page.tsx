@@ -1,11 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Dumbbell, Play, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../components/ui/dialog";
+import { InlinePanel } from "../inline-panel";
+import { RoutineEditor } from "./routine-editor";
 import type { Routine } from "../lib/api";
 import { combinedMuscles } from "../lib/body-map";
 import { exerciseLibraryQueryOptions } from "../lib/exercise-library";
@@ -26,12 +27,39 @@ export function RoutinesPage() {
   const navigate = useNavigate();
   // The routine to start once the workout in progress is resumed or discarded; null is an empty workout.
   const [blocked, setBlocked] = useState<{ routine: Routine | null } | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const routines = query.data;
 
   function start(routine: Routine | null) {
     if (workout.start(routine).outcome === "in-progress") return setBlocked({ routine });
     void navigate({ to: "/workouts/session" });
   }
+
+  const confirmation = blocked && (
+    <InlinePanel title="A workout is in progress" onClose={() => setBlocked(null)}>
+      <p {...stylex.props(formStyles.dialogDescription)}>
+        {workout.session?.title} is still open. Resume it, or discard it and start {blocked.routine?.name ?? "an empty workout"}. Discarding loses its sets.
+      </p>
+      <div {...stylex.props(styles.actions)}>
+        <Button
+          variant="ghost"
+          {...stylex.props(styles.danger)}
+          disabled={workout.finish.isPending}
+          onClick={() => {
+            const next = blocked.routine ?? null;
+            workout.discard();
+            setBlocked(null);
+            start(next);
+          }}
+        >
+          Discard and start
+        </Button>
+        <Button asChild>
+          <Link to="/workouts/session">Resume</Link>
+        </Button>
+      </div>
+    </InlinePanel>
+  );
 
   return (
     <>
@@ -46,6 +74,7 @@ export function RoutinesPage() {
           )}
         </div>
       </header>
+      {blocked?.routine === null && confirmation}
       {workout.session && <ResumeBar session={workout.session} shell />}
       {!routines || query.isError ? (
         queryFallback(query, <RoutinesSkeleton />, styles.hint)
@@ -60,41 +89,33 @@ export function RoutinesPage() {
         </div>
       ) : (
         <ul {...stylex.props(pageStyles.grid)} aria-label="Routines">
-          {routines.map((routine) => <li key={routine.id}><RoutineCard routine={routine} onStart={() => start(routine)} /></li>)}
+          {routines.map((routine) => {
+            const editing = editingId === routine.id;
+            const close = () => setEditingId((current) => current === routine.id ? null : current);
+
+            return (
+              <Fragment key={routine.id}>
+                <li>
+                  <RoutineCard routine={routine} onStart={() => start(routine)} editing={editing} onEdit={() => setEditingId(editing ? null : routine.id)} />
+                  {blocked?.routine?.id === routine.id && confirmation}
+                </li>
+                {editing && (
+                  <li {...stylex.props(pageStyles.expanded)}>
+                    <InlinePanel title={`Edit ${routine.name}`} onClose={close}>
+                      <RoutineEditor key={routine.revision} routine={routine} onClose={close} />
+                    </InlinePanel>
+                  </li>
+                )}
+              </Fragment>
+            );
+          })}
         </ul>
       )}
-      <Dialog open={blocked !== null} onOpenChange={(open) => { if (!open) setBlocked(null); }}>
-        <DialogContent>
-          <DialogTitle {...stylex.props(formStyles.dialogTitle)}>A workout is in progress</DialogTitle>
-          <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
-            {workout.session?.title} is still open. Resume it, or discard it and start {blocked?.routine?.name ?? "an empty workout"}. Discarding loses its sets.
-          </DialogDescription>
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              {...stylex.props(styles.danger)}
-              disabled={workout.finish.isPending}
-              onClick={() => {
-                const next = blocked?.routine ?? null;
-
-                workout.discard();
-                setBlocked(null);
-                start(next);
-              }}
-            >
-              Discard and start
-            </Button>
-            <Button asChild>
-              <Link to="/workouts/session">Resume</Link>
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }
 
-function RoutineCard({ routine, onStart }: { routine: Routine; onStart: () => void }) {
+function RoutineCard({ routine, onStart, editing, onEdit }: { routine: Routine; onStart: () => void; editing: boolean; onEdit: () => void }) {
   const library = useQuery(exerciseLibraryQueryOptions());
   const muscles = combinedMuscles(routine.exercises.map((exercise) => exercise.name), library.data);
   const sets = routine.exercises.reduce((count, exercise) => count + exercise.sets.length, 0);
@@ -113,9 +134,7 @@ function RoutineCard({ routine, onStart }: { routine: Routine; onStart: () => vo
       </div>
       <div {...stylex.props(pageStyles.cardFooter)}>
         <Button size="sm" onClick={onStart} aria-label={`Start ${routine.name}`}><Play size={14} /> Start</Button>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/workouts/routines/$routineId" params={{ routineId: routine.id }} aria-label={`Edit ${routine.name}`}>Edit</Link>
-        </Button>
+        <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onEdit} aria-label={`Edit ${routine.name}`}>Edit</Button>
       </div>
     </Card>
   );

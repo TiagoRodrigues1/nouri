@@ -2,7 +2,7 @@ import * as stylex from "@stylexjs/stylex";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "./components/ui/button";
-import { JournalPanel } from "./journal-panel";
+import { InlinePanel } from "./inline-panel";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
@@ -54,24 +54,21 @@ type FormProps<Input> = {
 };
 
 type RecordDialogProps<Input> = FormProps<Input> & {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
 };
 
-// The form mounts only while the dialog is open, so each opening starts from empty fields and the current time.
-function RecordDialog({ open, onOpenChange, title, description, children }: Pick<RecordDialogProps<unknown>, "open" | "onOpenChange"> & { title: string; description: string; children: ReactNode }) {
+function RecordDialog({ onClose, title, description, children }: { onClose: () => void; title: string; description: string; children: ReactNode }) {
   return (
-    <JournalPanel open={open} onOpenChange={onOpenChange}>
-      <h2 {...stylex.props(formStyles.dialogTitle)}>{title}</h2>
+    <InlinePanel title={title} onClose={onClose}>
       <p {...stylex.props(formStyles.dialogDescription)}>{description}</p>
       {children}
-    </JournalPanel>
+    </InlinePanel>
   );
 }
 
-export function WorkoutDialog({ open, onOpenChange, ...props }: RecordDialogProps<WorkoutInput>) {
+export function WorkoutDialog({ onClose, ...props }: RecordDialogProps<WorkoutInput>) {
   return (
-    <RecordDialog open={open} onOpenChange={onOpenChange} title="Log a workout" description={`Add a workout or activity to ${dateLabel(props.date)}.`}>
+    <RecordDialog onClose={onClose} title="Log a workout" description={`Add a workout or activity to ${dateLabel(props.date)}.`}>
       <WorkoutForm {...props} />
     </RecordDialog>
   );
@@ -97,6 +94,8 @@ function WorkoutForm({ date, pending, onSave }: FormProps<WorkoutInput>) {
       updateExercise(picking, { name });
     }
   }
+
+  const picker = <ExercisePicker onClose={() => setPicking(null)} date={date} onPick={pickExercise} />;
 
   function removeExercise(id: string) {
     remove(id, () => setExercises((current) => current.filter((exercise) => exercise.id !== id)));
@@ -130,94 +129,94 @@ function WorkoutForm({ date, pending, onSave }: FormProps<WorkoutInput>) {
   }
 
   return (
-    <>
-      <form {...stylex.props(formStyles.formStack)} onSubmit={submit}>
-        <div {...stylex.props(formStyles.manualGrid)}>
-          <div>
-            <Label htmlFor="workout-activity" {...stylex.props(formStyles.formLabel)}>Activity</Label>
-            <Select value={activity} onValueChange={(next) => setActivity(selectValue(activities, next, "other"))}>
-              <SelectTrigger id="workout-activity" {...stylex.props(formStyles.selectTrigger)}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {activities.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {activityLabels[option]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="workout-duration" {...stylex.props(formStyles.formLabel)}>Duration (min)</Label>
-            <Input id="workout-duration" name="duration" type="number" inputMode="numeric" min={1} max={1440} step={1} required />
-          </div>
-          {activity !== "strength" && (
-            <div>
-              <Label htmlFor="workout-distance" {...stylex.props(formStyles.formLabel)}>Distance (km, optional)</Label>
-              <Input id="workout-distance" name="distance" type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} />
-            </div>
-          )}
-          <div>
-            <Label htmlFor="workout-energy" {...stylex.props(formStyles.formLabel)}>Energy (kcal, optional)</Label>
-            <Input id="workout-energy" name="energy" type="number" inputMode="numeric" min={0} max={10000} step={1} />
-          </div>
+    // The exercise picker has its own form. The workout inputs belong to the save form below.
+    <div {...stylex.props(formStyles.formStack)}>
+      <div {...stylex.props(formStyles.manualGrid)}>
+        <div>
+          <Label htmlFor="workout-activity" {...stylex.props(formStyles.formLabel)}>Activity</Label>
+          <Select value={activity} onValueChange={(next) => setActivity(selectValue(activities, next, "other"))}>
+            <SelectTrigger id="workout-activity" {...stylex.props(formStyles.selectTrigger)}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {activities.map((option) => (
+                <SelectItem key={option} value={option}>
+                  {activityLabels[option]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        {activity === "strength" && (
-          <div data-exercise-list="" {...stylex.props(styles.exerciseList)}>
-            <p {...stylex.props(formStyles.formSubhead)}>EXERCISES</p>
-            {exercises.length === 0 && <p {...stylex.props(formStyles.fieldHint)}>Add the exercises you did to follow them on Progress.</p>}
-            {exercises.map((exercise, index) => {
-              const known = library.data?.exercises.find((candidate) => candidate.key === exerciseKey(exercise.name));
-              const detail = known ? exerciseDetail(known) : null;
-
-              return (
-                <div key={exercise.id} {...rowProps(exercise.id)} {...stylex.props(styles.exerciseCard)}>
-                  <div {...stylex.props(styles.exerciseHeader)}>
-                    <strong>Exercise {index + 1}</strong>
-                    <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => removeExercise(exercise.id)}>Remove</Button>
-                  </div>
-                  <div>
-                    <Button type="button" variant="outline" aria-label={`${exercise.name}, change exercise`} onClick={() => setPicking(exercise.id)} {...stylex.props(styles.exerciseChoice)}>
-                      <ExerciseImage exercise={known} size="card" />
-                      <span {...stylex.props(styles.exerciseChoiceName)}>{exercise.name}</span>
-                      {detail && <span {...stylex.props(styles.exerciseChoiceDetail)}>{detail}</span>}
-                    </Button>
-                    <LastTime
-                      session={history.data ? lastSession(history.data.exercises, exercise.name, date) : null}
-                      onRepeat={({ sets, reps, weightKg }) => updateExercise(exercise.id, { sets: String(sets), reps: String(reps), weight: weightKg === null ? "" : String(weightKg) })}
-                    />
-                  </div>
-                  <div {...stylex.props(styles.exerciseFields)}>
-                    <div>
-                      <Label htmlFor={`exercise-sets-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Sets</Label>
-                      <Input id={`exercise-sets-${exercise.id}`} type="number" inputMode="numeric" min={1} max={100} step={1} value={exercise.sets} onChange={(event) => updateExercise(exercise.id, { sets: event.target.value })} required />
-                    </div>
-                    <div>
-                      <Label htmlFor={`exercise-reps-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Reps per set</Label>
-                      <Input id={`exercise-reps-${exercise.id}`} type="number" inputMode="numeric" min={1} max={1000} step={1} value={exercise.reps} onChange={(event) => updateExercise(exercise.id, { reps: event.target.value })} required />
-                    </div>
-                    <div>
-                      <Label htmlFor={`exercise-weight-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Weight (kg, optional)</Label>
-                      <Input id={`exercise-weight-${exercise.id}`} type="number" inputMode="decimal" min={0} max={1000} step={0.1} value={exercise.weight} onChange={(event) => updateExercise(exercise.id, { weight: event.target.value })} />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-            <Button type="button" variant="outline" size="sm" disabled={exercises.length >= 30 || busy} onClick={() => setPicking("new")}>Add exercise</Button>
+        <div>
+          <Label htmlFor="workout-duration" {...stylex.props(formStyles.formLabel)}>Duration (min)</Label>
+          <Input form="workout-form" id="workout-duration" name="duration" type="number" inputMode="numeric" min={1} max={1440} step={1} required />
+        </div>
+        {activity !== "strength" && (
+          <div>
+            <Label htmlFor="workout-distance" {...stylex.props(formStyles.formLabel)}>Distance (km, optional)</Label>
+            <Input form="workout-form" id="workout-distance" name="distance" type="number" inputMode="decimal" min={0.01} max={1000} step={0.01} />
           </div>
         )}
-        <div {...stylex.props(formStyles.timeField)}>
-          <Label htmlFor="workout-time" {...stylex.props(formStyles.formLabel, formStyles.timeLabel)}>Started at</Label>
-          <TimePicker id="workout-time" value={time} onChange={setTime} onNow={() => setTime(currentTime())} />
+        <div>
+          <Label htmlFor="workout-energy" {...stylex.props(formStyles.formLabel)}>Energy (kcal, optional)</Label>
+          <Input form="workout-form" id="workout-energy" name="energy" type="number" inputMode="numeric" min={0} max={10000} step={1} />
         </div>
-        <div {...stylex.props(formStyles.dialogActions)}>
-          <Button type="submit" disabled={pending || busy}>{pending ? "Saving…" : "Save workout"}</Button>
+      </div>
+      {activity === "strength" && (
+        <div data-exercise-list="" {...stylex.props(styles.exerciseList)}>
+          <p {...stylex.props(formStyles.formSubhead)}>EXERCISES</p>
+          {exercises.length === 0 && <p {...stylex.props(formStyles.fieldHint)}>Add the exercises you did to follow them on Progress.</p>}
+          {exercises.map((exercise, index) => {
+            const known = library.data?.exercises.find((candidate) => candidate.key === exerciseKey(exercise.name));
+            const detail = known ? exerciseDetail(known) : null;
+
+            return (
+              <div key={exercise.id} {...rowProps(exercise.id)} {...stylex.props(styles.exerciseCard)}>
+                <div {...stylex.props(styles.exerciseHeader)}>
+                  <strong>Exercise {index + 1}</strong>
+                  <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => removeExercise(exercise.id)}>Remove</Button>
+                </div>
+                <div>
+                  <Button type="button" variant="outline" aria-label={`${exercise.name}, change exercise`} onClick={() => setPicking(exercise.id)} {...stylex.props(styles.exerciseChoice)}>
+                    <ExerciseImage exercise={known} size="card" />
+                    <span {...stylex.props(styles.exerciseChoiceName)}>{exercise.name}</span>
+                    {detail && <span {...stylex.props(styles.exerciseChoiceDetail)}>{detail}</span>}
+                  </Button>
+                  <LastTime
+                    session={history.data ? lastSession(history.data.exercises, exercise.name, date) : null}
+                    onRepeat={({ sets, reps, weightKg }) => updateExercise(exercise.id, { sets: String(sets), reps: String(reps), weight: weightKg === null ? "" : String(weightKg) })}
+                  />
+                </div>
+                {picking === exercise.id && picker}
+                <div {...stylex.props(styles.exerciseFields)}>
+                  <div>
+                    <Label htmlFor={`exercise-sets-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Sets</Label>
+                    <Input form="workout-form" id={`exercise-sets-${exercise.id}`} type="number" inputMode="numeric" min={1} max={100} step={1} value={exercise.sets} onChange={(event) => updateExercise(exercise.id, { sets: event.target.value })} required />
+                  </div>
+                  <div>
+                    <Label htmlFor={`exercise-reps-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Reps per set</Label>
+                    <Input form="workout-form" id={`exercise-reps-${exercise.id}`} type="number" inputMode="numeric" min={1} max={1000} step={1} value={exercise.reps} onChange={(event) => updateExercise(exercise.id, { reps: event.target.value })} required />
+                  </div>
+                  <div>
+                    <Label htmlFor={`exercise-weight-${exercise.id}`} {...stylex.props(formStyles.formLabel)}>Weight (kg, optional)</Label>
+                    <Input form="workout-form" id={`exercise-weight-${exercise.id}`} type="number" inputMode="decimal" min={0} max={1000} step={0.1} value={exercise.weight} onChange={(event) => updateExercise(exercise.id, { weight: event.target.value })} />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          <Button type="button" variant="outline" size="sm" disabled={exercises.length >= 30 || busy} onClick={() => setPicking("new")}>Add exercise</Button>
+          {picking === "new" && picker}
         </div>
+      )}
+      <div {...stylex.props(formStyles.timeField)}>
+        <Label htmlFor="workout-time" {...stylex.props(formStyles.formLabel, formStyles.timeLabel)}>Started at</Label>
+        <TimePicker id="workout-time" value={time} onChange={setTime} onNow={() => setTime(currentTime())} />
+      </div>
+      <form id="workout-form" {...stylex.props(formStyles.dialogActions)} onSubmit={submit}>
+        <Button type="submit" disabled={pending || busy}>{pending ? "Saving…" : "Save workout"}</Button>
       </form>
-      <ExercisePicker open={picking !== null} onOpenChange={(open) => { if (!open) setPicking(null); }} date={date} onPick={pickExercise} />
-    </>
+    </div>
   );
 }
 
@@ -243,9 +242,9 @@ function minutesBetween(bed: string, wake: string): number {
   return length > 0 ? length : length + 1440;
 }
 
-export function SleepDialog({ open, onOpenChange, ...props }: RecordDialogProps<SleepInput>) {
+export function SleepDialog({ onClose, ...props }: RecordDialogProps<SleepInput>) {
   return (
-    <RecordDialog open={open} onOpenChange={onOpenChange} title="Log sleep" description={`Record the night that ended on ${dateLabel(props.date)}.`}>
+    <RecordDialog onClose={onClose} title="Log sleep" description={`Record the night that ended on ${dateLabel(props.date)}.`}>
       <SleepForm {...props} />
     </RecordDialog>
   );

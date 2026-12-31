@@ -2,6 +2,8 @@
 
 Entry point: select the food row named `Edit <food name>` in Food journal.
 
+Check at desktop and phone widths with enough rows to scroll. Open a row below the fold. The editor must appear in that list item, leaving the row visible and the rest of the page interactive. Cancel or press Escape and check that focus and scroll position return to the row. Repeat with Save changes. No modal or overlay should appear.
+
 Create a catalog food (for example 150 g of raw apple) and a manual food on `2026-09-25`. On `/`, choose `Edit <catalog food>` in the journal. The panel shows the name read-only and `#edit-food-amount`; change it to `100` and save. The row's grams and kcal change, the totals follow, and `GET /v1/days/2026-09-25` shows the recalculated nutrients and `revision` 2.
 
 On My Day, choose `Edit <manual food>`. A manual food's name is editable in `#edit-food-name`. Change `#edit-food-amount` (labelled `Amount in grams`, `Amount in millilitres`, or `Number of servings` by unit) and check `#edit-food-kcal` and the other nutrient fields scale with it. Change the time with the `Time eaten` picker (`#edit-food-time`), clear `#edit-food-fatG`, and choose `Save changes`. The row moves to the new time on the same day, and the day readback shows `fatG: null` and a `null` fat total.

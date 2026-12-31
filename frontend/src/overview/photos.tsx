@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Camera, ImagePlus, Trash2 } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/ui/dialog";
+import { InlinePanel } from "../inline-panel";
 import { styles as formStyles } from "../form-styles";
 import { getPhotoImage, type Photo } from "../lib/api";
 import { styles } from "../overview-styles";
@@ -36,7 +36,8 @@ function usePhotoUrl(id: string, size: "image" | "thumbnail"): string | null {
 
 export function PhotosTile({ photos, busy, onUpload, onDelete }: { photos: Photo[]; busy: boolean; onUpload: (file: File) => void; onDelete: (photo: Photo) => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [viewing, setViewing] = useState<Photo | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = photos.find((photo) => photo.id === viewingId);
 
   return (
     <Tile
@@ -70,25 +71,23 @@ export function PhotosTile({ photos, busy, onUpload, onDelete }: { photos: Photo
         <ul {...stylex.props(styles.photos)} aria-label="Progress photos">
           {photos.map((photo) => (
             <li key={photo.id}>
-              <PhotoThumb photo={photo} onOpen={() => setViewing(photo)} />
+              <PhotoThumb photo={photo} onOpen={() => setViewingId(viewing === photo ? null : photo.id)} />
             </li>
           ))}
         </ul>
       )}
-      <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
-        <DialogContent>
-          {viewing && (
-            <PhotoView
-              photo={viewing}
-              busy={busy}
-              onDelete={() => {
-                onDelete(viewing);
-                setViewing(null);
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+      {viewing && (
+        <InlinePanel key={viewing.id} title="Progress photo" onClose={() => setViewingId(null)}>
+          <PhotoView
+            photo={viewing}
+            busy={busy}
+            onDelete={() => {
+              onDelete(viewing);
+              setViewingId(null);
+            }}
+          />
+        </InlinePanel>
+      )}
     </Tile>
   );
 }
@@ -111,10 +110,9 @@ function PhotoView({ photo, busy, onDelete }: { photo: Photo; busy: boolean; onD
 
   return (
     <>
-      <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Progress photo</DialogTitle>
-      <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
+      <p {...stylex.props(formStyles.dialogDescription)}>
         Taken {dateLabel(photo.localDate)} at {clock.format(new Date(photo.occurredAt))}.
-      </DialogDescription>
+      </p>
       {url ? <img src={url} alt={`Progress photo from ${dateLabel(photo.localDate)}`} {...stylex.props(styles.photo)} /> : <Empty>Loading photo…</Empty>}
       <div {...stylex.props(formStyles.dialogActions)}>
         <Button variant="outline" disabled={busy} onClick={onDelete}>

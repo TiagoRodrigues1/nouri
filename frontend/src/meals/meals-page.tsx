@@ -1,15 +1,16 @@
 import * as stylex from "@stylexjs/stylex";
-import { useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { CookingPot, Plus } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Checkbox } from "../components/ui/checkbox";
-import { Popover, PopoverAnchor, PopoverContent, PopoverDescription, PopoverHeader, PopoverTitle } from "../components/ui/popover";
+import { InlinePanel } from "../inline-panel";
+import { MealEditor } from "./meal-editor";
 import { TimePicker } from "../components/ui/time-picker";
 import { format, type ListedMeal } from "../lib/api";
 import { unitLabels } from "../lib/food-text";
-import { everyDay } from "../lib/saved-meals";
+import { everyDay, savedRows } from "../lib/saved-meals";
 import { dailyDays } from "../lib/weekdays";
 import { totalNutrients } from "../../../src/food/contract";
 import { occurredAt, currentTime, localDate, recentDayLabel, timeZone } from "../lib/time";
@@ -55,6 +56,7 @@ const cardGap = 14;
 
 // Cards keep their own heights and pack into the shortest column, so a short card moves up under its neighbour.
 function MealGrid({ meals }: { meals: ListedMeal[] }) {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const list = useRef<HTMLUListElement>(null);
 
   useLayoutEffect(() => {
@@ -70,16 +72,34 @@ function MealGrid({ meals }: { meals: ListedMeal[] }) {
     for (const item of list.current?.children ?? []) observer.observe(item);
 
     return () => observer.disconnect();
-  }, [meals]);
+  }, [meals, editingId]);
 
   return (
     <ul ref={list} {...stylex.props(styles.grid, styles.masonry)} aria-label="Meals">
-      {meals.map((meal) => <li key={meal.id} {...stylex.props(styles.masonryItem)}><MealCard meal={meal} /></li>)}
+      {meals.map((meal) => {
+        const editing = editingId === meal.id;
+        const close = () => setEditingId((current) => current === meal.id ? null : current);
+
+        return (
+          <Fragment key={meal.id}>
+            <li {...stylex.props(styles.masonryItem)}>
+              <MealCard meal={meal} editing={editing} onEdit={() => setEditingId(editing ? null : meal.id)} />
+            </li>
+            {editing && (
+              <li {...stylex.props(styles.masonryItem, styles.expanded)}>
+                <InlinePanel title={`Edit ${meal.name}`} onClose={close}>
+                  <MealEditor key={meal.revision} meal={meal} initialRows={savedRows(meal)} onClose={close} />
+                </InlinePanel>
+              </li>
+            )}
+          </Fragment>
+        );
+      })}
     </ul>
   );
 }
 
-function MealCard({ meal }: { meal: ListedMeal }) {
+function MealCard({ meal, editing, onEdit }: { meal: ListedMeal; editing: boolean; onEdit: () => void }) {
   const log = useLogMeal(() => {});
 
   function logToday() {
@@ -105,14 +125,12 @@ function MealCard({ meal }: { meal: ListedMeal }) {
         <p {...stylex.props(styles.foods)}>
           {meal.items.map(({ food }) => `${food.name} ${format(food.quantity.amount)} ${unitLabels[food.quantity.unit]}`).join(" · ")}
         </p>
-        <DailyToggle meal={meal} />
+        <DailyToggle key={meal.revision} meal={meal} />
         {meal.lastLogged && <p {...stylex.props(styles.lastLogged)}>Last logged {recentDayLabel(meal.lastLogged)}</p>}
       </div>
       <div {...stylex.props(styles.cardFooter)}>
         <Button size="sm" disabled={log.isPending} onClick={logToday}><Plus /> Log today</Button>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/meals/$mealId" params={{ mealId: meal.id }} aria-label={`Edit ${meal.name}`}>Edit</Link>
-        </Button>
+        <Button variant="ghost" size="sm" aria-expanded={editing} onClick={onEdit} aria-label={`Edit ${meal.name}`}>Edit</Button>
       </div>
     </Card>
   );
@@ -144,42 +162,38 @@ function DailyToggle({ meal }: { meal: ListedMeal }) {
   }
 
   return (
-    <Popover open={asking} onOpenChange={setAsking}>
-      <PopoverAnchor asChild>
-        <div {...stylex.props(styles.daily)}>
-          <Checkbox
-            id={id}
-            checked={meal.daily !== null}
-            disabled={daily.isPending}
-            aria-label={`Log ${meal.name} ${days.phrase}`}
-            onCheckedChange={(checked) => toggle(checked === true)}
-          />
-          <label htmlFor={id} {...stylex.props(styles.dailyLabel, meal.daily && styles.dailyOn)}>{days.label} at</label>
-          <TimePicker
-            id={`${id}-time`}
-            value={time}
-            onChange={setTime}
-            onClose={() => saveTime(time)}
-            onNow={() => {
-              const now = currentTime();
-
-              setTime(now);
-              saveTime(now);
-            }}
-          />
-        </div>
-      </PopoverAnchor>
-      <PopoverContent align="start">
-        <PopoverHeader>
-          <PopoverTitle>{meal.name} is already logged today</PopoverTitle>
-          <PopoverDescription>Start logging it every day from tomorrow, or add it to today again too.</PopoverDescription>
-        </PopoverHeader>
-        <div {...stylex.props(styles.startChoice)}>
-          <Button variant="outline" size="sm" onClick={() => start("today")}>Today too</Button>
-          <Button size="sm" onClick={() => start("tomorrow")}>From tomorrow</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
+    <>
+      <div {...stylex.props(styles.daily)}>
+        <Checkbox
+          id={id}
+          checked={meal.daily !== null}
+          disabled={daily.isPending}
+          aria-label={`Log ${meal.name} ${days.phrase}`}
+          onCheckedChange={(checked) => toggle(checked === true)}
+        />
+        <label htmlFor={id} {...stylex.props(styles.dailyLabel, meal.daily && styles.dailyOn)}>{days.label} at</label>
+        <TimePicker
+          id={`${id}-time`}
+          value={time}
+          onChange={setTime}
+          onClose={() => saveTime(time)}
+          onNow={() => {
+            const now = currentTime();
+            setTime(now);
+            saveTime(now);
+          }}
+        />
+      </div>
+      {asking && (
+        <InlinePanel title={`${meal.name} is already logged today`} onClose={() => setAsking(false)}>
+          <p>Start logging it every day from tomorrow, or add it to today again too.</p>
+          <div {...stylex.props(styles.startChoice)}>
+            <Button variant="outline" size="sm" onClick={() => start("today")}>Today too</Button>
+            <Button size="sm" onClick={() => start("tomorrow")}>From tomorrow</Button>
+          </div>
+        </InlinePanel>
+      )}
+    </>
   );
 }
 

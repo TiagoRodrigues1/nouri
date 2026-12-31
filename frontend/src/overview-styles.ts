@@ -40,6 +40,7 @@ export const styles = stylex.create({
       "@media (max-width: 620px)": "1fr",
     },
     gridAutoFlow: "dense",
+    alignItems: { default: "stretch", ":has(.inline-panel)": "start" },
     gap: 16,
   },
   tile: { display: "flex", flexDirection: "column", minWidth: 0, minHeight: 142 },
@@ -83,6 +84,9 @@ export const styles = stylex.create({
   grow: { flex: 1 },
   statIcon: { display: "inline-flex", color: colors.mutedForeground },
   list: { listStyle: "none", margin: 0, padding: 0, maxHeight: 220, overflowY: "auto" },
+  editingList: { maxHeight: 520 },
+  measurementRow: { display: "block" },
+  measurementSummary: { display: "flex", alignItems: "center", gap: 6, minHeight: 46 },
   listRow: {
     display: "flex",
     alignItems: "center",

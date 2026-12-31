@@ -1,13 +1,16 @@
+import { useState } from "react";
+import type { MeasurementInput } from "../../../src/measurements/contract";
 import * as stylex from "@stylexjs/stylex";
 import { Activity as ActivityIcon, Pencil, Ruler, Scale } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { measurementLabels } from "../overview-dialogs";
-import { format, type Overview as OverviewData, type Photo } from "../lib/api";
+import { format, type Measurement, type Overview as OverviewData, type Photo } from "../lib/api";
 import { styles } from "../overview-styles";
 import { colors } from "../theme.stylex";
 import { clock, dateLabel } from "../lib/time";
 import { DeleteButton, Empty, Section, Sparkline, Stat, Tile, Value, Caption } from "./shared";
+import { MeasurementEditor } from "./measurement-editor";
 import { PhotosTile } from "./photos";
 
 type MeasurementsProps = {
@@ -16,8 +19,8 @@ type MeasurementsProps = {
   weightGoalKg: number | null;
   photos: Photo[];
   busy: boolean;
-  onEdit: (entry: OverviewData["measurements"]["entries"][number]) => void;
-  onDelete: (entry: OverviewData["measurements"]["entries"][number]) => void;
+  onSave: (entry: Measurement, input: MeasurementInput, onSaved: () => void) => void;
+  onDelete: (entry: Measurement) => void;
   onUpload: (file: File) => void;
   onDeletePhoto: (photo: Photo) => void;
 };
@@ -40,7 +43,8 @@ function goalProgress(weight: number | undefined, goal: number): string {
   return gap < 0.05 ? `At your ${format(goal, 1)} kg goal` : `${format(gap, 1)} kg from your ${format(goal, 1)} kg goal`;
 }
 
-export function MeasurementsSection({ date, measurements, weightGoalKg, photos, busy, onEdit, onDelete, onUpload, onDeletePhoto }: MeasurementsProps) {
+export function MeasurementsSection({ date, measurements, weightGoalKg, photos, busy, onSave, onDelete, onUpload, onDeletePhoto }: MeasurementsProps) {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { latest, bmi, weightChange } = measurements;
   const asOf = (recorded: { localDate: string } | null) => (recorded && recorded.localDate !== date ? `Recorded ${dateLabel(recorded.localDate)}` : "Recorded this day");
 
@@ -83,21 +87,26 @@ export function MeasurementsSection({ date, measurements, weightGoalKg, photos, 
         {measurements.entries.length === 0 ? (
           <Empty>No measurements logged for this day.</Empty>
         ) : (
-          <ul {...stylex.props(styles.list)} aria-label="Logged measurements">
+          <ul {...stylex.props(styles.list, measurements.entries.some((entry) => entry.id === editingId) && styles.editingList)} aria-label="Logged measurements">
             {measurements.entries.map((entry) => {
               const { name, unit } = measurementLabels[entry.kind];
+              const editing = editingId === entry.id;
+              const close = () => setEditingId((current) => current === entry.id ? null : current);
 
               return (
-                <li key={entry.id} {...stylex.props(styles.listRow)}>
-                  <span {...stylex.props(styles.listText)}>
-                    <strong {...stylex.props(styles.listName)}>{name}</strong>
-                    <small {...stylex.props(styles.listMeta)}>{clock.format(new Date(entry.occurredAt))}</small>
-                  </span>
-                  <span {...stylex.props(styles.rowValue)}>{format(entry.value, 1)} {unit}</span>
-                  <Button variant="ghost" size="icon" {...stylex.props(styles.delete)} aria-label={`Edit ${name.toLowerCase()} ${format(entry.value, 1)} ${unit}`} disabled={busy} onClick={() => onEdit(entry)}>
-                    <Pencil size={14} />
-                  </Button>
-                  <DeleteButton label={`Delete ${name.toLowerCase()} ${format(entry.value, 1)} ${unit}`} disabled={busy} onClick={() => onDelete(entry)} />
+                <li key={entry.id} {...stylex.props(styles.listRow, styles.measurementRow)}>
+                  <div {...stylex.props(styles.measurementSummary)}>
+                    <span {...stylex.props(styles.listText)}>
+                      <strong {...stylex.props(styles.listName)}>{name}</strong>
+                      <small {...stylex.props(styles.listMeta)}>{clock.format(new Date(entry.occurredAt))}</small>
+                    </span>
+                    <span {...stylex.props(styles.rowValue)}>{format(entry.value, 1)} {unit}</span>
+                    <Button variant="ghost" size="icon" {...stylex.props(styles.delete)} aria-label={`Edit ${name.toLowerCase()} ${format(entry.value, 1)} ${unit}`} disabled={busy} aria-expanded={editing} onClick={() => setEditingId(editing ? null : entry.id)}>
+                      <Pencil size={14} />
+                    </Button>
+                    <DeleteButton label={`Delete ${name.toLowerCase()} ${format(entry.value, 1)} ${unit}`} disabled={busy} onClick={() => onDelete(entry)} />
+                  </div>
+                  {editing && <MeasurementEditor entry={entry} pending={busy} onSave={(input) => onSave(entry, input, close)} onClose={close} />}
                 </li>
               );
             })}

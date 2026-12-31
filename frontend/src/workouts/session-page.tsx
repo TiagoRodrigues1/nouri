@@ -1,13 +1,12 @@
-import { JournalPanel } from "../journal-panel";
+import { InlinePanel } from "../inline-panel";
 import * as stylex from "@stylexjs/stylex";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Plus, X } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Checkbox } from "../components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
@@ -66,19 +65,35 @@ function LiveLog({ session, workout }: { session: Session; workout: WorkoutSessi
   const [picking, setPicking] = useState<PickTarget | null>(null);
   const [finishing, setFinishing] = useState(false);
   const [discarding, setDiscarding] = useState(false);
+
+  const picker = (
+    <PickExercise
+      target={picking}
+      onClose={() => setPicking(null)}
+      date={date}
+      onAdd={(name) => workout.dispatch({ type: "add-exercise", name })}
+      onReplace={(exerciseId, name) => workout.dispatch({ type: "replace-exercise", exerciseId, name })}
+    />
+  );
+
   const frozen = session.finish !== null;
 
   return (
     <div {...stylex.props(styles.page)}>
       <header {...stylex.props(pageStyles.header)}>
         <h1 {...stylex.props(pageStyles.headline)}>{session.title}</h1>
-        {!finishing && <Button onClick={() => setFinishing(true)}>Finish</Button>}
+        <Button aria-expanded={finishing} onClick={() => setFinishing(!finishing)}>Finish</Button>
       </header>
       <div {...stylex.props(styles.stats)} aria-label="Workout so far">
         <Stat label="Time" value={clockLabel(stats.elapsedSeconds)} clock />
         <Stat label="Volume" value={`${format(stats.volumeKg)} kg`} />
         <Stat label="Sets" value={String(stats.doneSets)} />
       </div>
+      {finishing && (
+        <InlinePanel title={`Finish ${session.title}`} onClose={() => setFinishing(false)}>
+          <FinishBody session={session} doneSets={stats.doneSets} workout={workout} onClose={() => setFinishing(false)} />
+        </InlinePanel>
+      )}
       {session.exercises.map((exercise, position) => (
         <ExerciseLog
           key={exercise.id}
@@ -88,37 +103,30 @@ function LiveLog({ session, workout }: { session: Session; workout: WorkoutSessi
           previous={history.data ? previousSets(history.data.exercises, exercise.name, date) : []}
           frozen={frozen}
           workout={workout}
+          picker={picking?.kind === "replace" && picking.exerciseId === exercise.id && picker}
           onReplace={() => setPicking({ kind: "replace", exerciseId: exercise.id })}
         />
       ))}
       <Button variant="outline" disabled={frozen || session.exercises.length >= maxRoutineExercises} onClick={() => setPicking({ kind: "add" })}>
         <Plus size={16} /> Add exercise
       </Button>
-      <div {...stylex.props(styles.actions)}>
+      {picking?.kind === "add" && picker}
+      {!discarding && <div {...stylex.props(styles.actions)}>
         <Button variant="ghost" {...stylex.props(styles.danger)} disabled={workout.finish.isPending} onClick={() => (stats.doneSets > 0 ? setDiscarding(true) : workout.discard())}>
           Discard workout
         </Button>
-      </div>
-      <PickExercise
-        target={picking}
-        onClose={() => setPicking(null)}
-        date={date}
-        onAdd={(name) => workout.dispatch({ type: "add-exercise", name })}
-        onReplace={(exerciseId, name) => workout.dispatch({ type: "replace-exercise", exerciseId, name })}
-      />
-      <FinishDialog open={finishing} onOpenChange={setFinishing} session={session} doneSets={stats.doneSets} workout={workout} />
-      <Dialog open={discarding} onOpenChange={setDiscarding}>
-        <DialogContent>
-          <DialogTitle {...stylex.props(formStyles.dialogTitle)}>Discard this workout?</DialogTitle>
-          <DialogDescription {...stylex.props(formStyles.dialogDescription)}>
+      </div>}
+      {discarding && (
+        <InlinePanel title="Discard this workout?" onClose={() => setDiscarding(false)}>
+          <p {...stylex.props(formStyles.dialogDescription)}>
             The {stats.doneSets} {stats.doneSets === 1 ? "set" : "sets"} you ticked will not be logged.
-          </DialogDescription>
-          <DialogFooter>
+          </p>
+          <div {...stylex.props(styles.actions)}>
             <Button variant="outline" onClick={() => setDiscarding(false)}>Keep going</Button>
             <Button variant="destructive" onClick={workout.discard}>Discard workout</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </InlinePanel>
+      )}
     </div>
   );
 }
@@ -132,9 +140,9 @@ function Stat({ label, value, clock = false }: { label: string; value: string; c
   );
 }
 
-type ExerciseLogProps = { exercise: SessionExercise; first: boolean; last: boolean; previous: SetValues[]; frozen: boolean; workout: WorkoutSessionHandle; onReplace: () => void };
+type ExerciseLogProps = { picker: ReactNode; exercise: SessionExercise; first: boolean; last: boolean; previous: SetValues[]; frozen: boolean; workout: WorkoutSessionHandle; onReplace: () => void };
 
-function ExerciseLog({ exercise, first, last, previous, frozen, workout, onReplace }: ExerciseLogProps) {
+function ExerciseLog({ picker, exercise, first, last, previous, frozen, workout, onReplace }: ExerciseLogProps) {
   const { dispatch } = workout;
   const exerciseId = exercise.id;
 
@@ -147,6 +155,7 @@ function ExerciseLog({ exercise, first, last, previous, frozen, workout, onRepla
         onMoveUp={first ? null : () => dispatch({ type: "move-exercise", exerciseId, offset: -1 })}
         onMoveDown={last ? null : () => dispatch({ type: "move-exercise", exerciseId, offset: 1 })}
       />
+      {picker}
       <Table aria-label={`${exercise.name} sets`} {...stylex.props(styles.table)}>
         <TableHeader>
           <TableRow>
@@ -231,20 +240,8 @@ function ExerciseLog({ exercise, first, last, previous, frozen, workout, onRepla
   );
 }
 
-type FinishDialogProps = { open: boolean; onOpenChange: (open: boolean) => void; session: Session; doneSets: number; workout: WorkoutSessionHandle };
-
 // Saving logs the done sets as one strength workout. Once sent, the request is kept until the server answers, so
 // the only ways on are Retry, which cannot log it twice, and Discard.
-function FinishDialog({ open, onOpenChange, session, doneSets, workout }: FinishDialogProps) {
-  return (
-    <JournalPanel open={open} onOpenChange={onOpenChange}>
-      <h2 {...stylex.props(formStyles.dialogTitle)}>Finish {session.title}</h2>
-      {open && <FinishBody onClose={() => onOpenChange(false)} session={session} doneSets={doneSets} workout={workout} />}
-    </JournalPanel>
-  );
-}
-
-// Mounts with the dialog, so the duration starts from the clock each time it opens.
 function FinishBody({ onClose, session, doneSets, workout }: { onClose: () => void; session: Session; doneSets: number; workout: WorkoutSessionHandle }) {
   const navigate = useNavigate();
   const [minutes, setMinutes] = useState(() => String(defaultDuration(session, Date.now())));
@@ -265,10 +262,10 @@ function FinishBody({ onClose, session, doneSets, workout }: { onClose: () => vo
     return (
       <>
         <p {...stylex.props(formStyles.dialogDescription)}>No sets are ticked yet, so there is nothing to log.</p>
-        <DialogFooter>
+        <div {...stylex.props(styles.actions)}>
           <Button variant="ghost" {...stylex.props(styles.danger)} onClick={workout.discard}>Discard workout</Button>
           <Button variant="outline" onClick={onClose}>Keep going</Button>
-        </DialogFooter>
+        </div>
       </>
     );
   }
@@ -279,10 +276,10 @@ function FinishBody({ onClose, session, doneSets, workout }: { onClose: () => vo
         <p {...stylex.props(formStyles.dialogDescription)}>
           {finish.isPending ? "Saving your workout…" : "Your workout may not have been saved. Retry sends it again, and it is never logged twice."}
         </p>
-        <DialogFooter>
+        <div {...stylex.props(styles.actions)}>
           <Button variant="ghost" {...stylex.props(styles.danger)} disabled={finish.isPending} onClick={workout.discard}>Discard workout</Button>
           <Button disabled={finish.isPending} onClick={() => void saved(finish.retry())}>{finish.isPending ? "Saving…" : "Retry"}</Button>
-        </DialogFooter>
+        </div>
       </>
     );
   }

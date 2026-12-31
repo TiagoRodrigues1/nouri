@@ -1,14 +1,12 @@
 import * as stylex from "@stylexjs/stylex";
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { styles } from "./form-styles";
 import { Button } from "./components/ui/button";
-import { JournalPanel } from "./journal-panel";
+import { InlinePanel } from "./inline-panel";
 import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { TimePicker } from "./components/ui/time-picker";
 import { updateFood, type FoodEntry } from "./lib/api";
-import { dayQueryOptions } from "./lib/day-query";
 import { currentTime, dateLabel } from "./lib/time";
 import { draftFor, editableRef, editedSubmission, nutrientFields, scaleNutrients, type NutrientText } from "./lib/food-edit";
 import { useIdempotentWrite } from "./lib/use-idempotent";
@@ -19,12 +17,7 @@ type PendingEdit = { entry: FoodEntry; input: FoodSubmission };
 
 const amountLabels = { g: "Amount in grams", ml: "Amount in millilitres", serving: "Number of servings" } as const;
 
-// Reads the entry from the day's log, so a refresh after a failed save shows what is saved now,
-// and an entry deleted meanwhile closes the dialog.
-export function EditFoodDialog({ date, entryId, onClose }: { date: string; entryId: string | null; onClose: () => void }) {
-  const day = useQuery({ ...dayQueryOptions(date), enabled: entryId !== null });
-  const entry = day.data?.food.entries.find((candidate) => candidate.id === entryId) ?? null;
-
+export function FoodEditor({ entry, onClose }: { entry: FoodEntry; onClose: () => void }) {
   // Lives outside the keyed form, so a save survives the form restarting on a new revision.
   // The signature names the revision edited, so a retry reuses its key and a later edit gets a new one.
   const save = useIdempotentWrite<PendingEdit>((pending, key) => updateFood(key, pending.entry, pending.input), {
@@ -33,14 +26,10 @@ export function EditFoodDialog({ date, entryId, onClose }: { date: string; entry
   });
 
   return (
-    <JournalPanel open={entry !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <h2 {...stylex.props(styles.dialogTitle)}>Edit food</h2>
-      <p {...stylex.props(styles.dialogDescription)}>
-        {entry ? `Changes apply to this entry on ${dateLabel(entry.localDate)}.` : null}
-      </p>
-      {/* Keyed by revision, so an entry changed elsewhere restarts from what is saved now. */}
-      {entry && <EditFoodForm key={`${entry.id}:${entry.revision}`} entry={entry} pending={save.isPending} onSave={(input) => save.mutate({ entry, input })} onCancel={onClose} />}
-    </JournalPanel>
+    <InlinePanel title="Edit food" onClose={onClose}>
+      <p {...stylex.props(styles.dialogDescription)}>Changes apply to this entry on {dateLabel(entry.localDate)}.</p>
+      <EditFoodForm key={entry.revision} entry={entry} pending={save.isPending} onSave={(input) => save.mutate({ entry, input })} onCancel={onClose} />
+    </InlinePanel>
   );
 }
 

@@ -72,9 +72,9 @@ function BackLink() {
   );
 }
 
-function MealEditor({ meal, initialRows, from }: { meal: ListedMeal | null; initialRows: DraftRow[]; from?: string }) {
+export function MealEditor({ meal, initialRows, from, onClose }: { meal: ListedMeal | null; initialRows: DraftRow[]; from?: string; onClose?: () => void }) {
   const navigate = useNavigate();
-  const toList = () => void navigate({ to: "/meals" });
+  const toList = onClose ?? (() => void navigate({ to: "/meals" }));
   const save = useSaveMeal(toList);
   const remove = useDeleteMeal(toList);
   const [name, setName] = useState(meal?.name ?? "");
@@ -118,9 +118,9 @@ function MealEditor({ meal, initialRows, from }: { meal: ListedMeal | null; init
 
   return (
     <>
-      <header {...stylex.props(styles.header)}>
+      {!onClose && <header {...stylex.props(styles.header)}>
         <h1 {...stylex.props(styles.headline)}>{meal ? meal.name : "New meal"}</h1>
-      </header>
+      </header>}
       {from && <p {...stylex.props(styles.intro)}>Foods from {dateLabel(from)}</p>}
       <div {...stylex.props(styles.editor)}>
         <Card {...stylex.props(styles.panel)}>

@@ -181,8 +181,6 @@
 .log-launcher { margin-left:auto; height:38px; padding-inline:16px; border-radius:12px; font-weight:700; }
 .log-launcher kbd { font:inherit; font-size:11px; border:1px solid color-mix(in srgb,currentColor 38%, transparent); padding:2px 5px; border-radius:5px; }
 .date-context { font-size:15px; color:var(--muted-foreground); font-weight:500; letter-spacing:0; margin-left:6px; }
-.journal-panel { position:relative; margin:0 auto 24px; max-width:670px; padding:clamp(18px,3vw,32px); background:var(--card); border:1px solid var(--border); border-top:4px solid var(--primary); border-radius:14px; scroll-margin:16px; font-size:14px; }
-.journal-panel > h2 { padding-right:34px; }
 .water-strip { grid-column:1/-1; background:var(--card); border:1px solid var(--border); border-radius:15px; padding:13px 18px; }
 .water-line h2 { display:flex; align-items:center; gap:6px; font-size:15px; font-weight:650; color:var(--water-strong); }
 .water-meter { flex:1; color:var(--muted-foreground); font-size:13px; font-variant-numeric:tabular-nums; }
@@ -332,4 +330,14 @@
   .log-time input::-webkit-calendar-picker-indicator { display:none; }
   .log-time [role=alert] { display:none; }
   .log-time + button { min-width:0; white-space:normal; line-height:1.15; padding-inline:6px; }
+}
+
+.inline-panel { position:relative; min-width:0; margin-block:6px 14px; padding:14px; background:var(--card); border:1px solid var(--border); border-radius:12px; font-size:14px; }
+.inline-panel > h3 { margin:0 28px 14px 0; font-size:16px; font-weight:700; overflow-wrap:anywhere; scroll-margin-block:64px min(42vh, 320px); outline:none; }
+.inline-panel :is(form, form > div) { min-width:0; }
+.food-item[aria-expanded=true] { color:var(--accent-foreground); }
+.log-panel { max-width:670px; margin:0 auto 20px; }
+@media (max-width:680px) {
+  .log-panel > .inline-panel { padding:10px 6px 6px; }
+  .log-panel > .inline-panel > h3 { margin-left:8px; }
 }

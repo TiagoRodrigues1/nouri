@@ -36,7 +36,7 @@ export function PaletteTime({ value, phone, onChange }: Props) {
       return;
     }
 
-    const destination = field.closest('[role="dialog"]')?.querySelector<HTMLInputElement>('[cmdk-input], #palette-amount, #palette-measurement');
+    const destination = field.closest('[data-log-palette]')?.querySelector<HTMLInputElement>('[cmdk-input], #palette-amount, #palette-measurement');
 
     field.blur();
 

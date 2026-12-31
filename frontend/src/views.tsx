@@ -13,6 +13,8 @@ import {
 
   HeartPulse,
   Download,
+  LogOut,
+  UserRound,
   Dumbbell,
   Moon,
   SlidersHorizontal,
@@ -25,7 +27,8 @@ import { Button } from "./components/ui/button";
 import { DatePicker } from "./components/ui/date-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/ui/select";
 import { defaultReviewDays, reviewRanges, reviewRangeSchema } from "../../src/review/contract";
-import { UserButton } from "@clerk/react";
+import { useClerk, useUser } from "@clerk/react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/ui/dropdown-menu";
 import { deleteFood, downloadAccountExport } from "./lib/api";
 import { calendarDate, localDate, rangeLabel, shiftDate } from "./lib/time";
 import { useIdempotentDelete } from "./lib/use-idempotent";
@@ -33,7 +36,6 @@ import { queryRefresh } from "./lib/query-refresh";
 import { useConnection } from "./lib/use-connection";
 import { setTheme, useTheme } from "./lib/theme";
 import { CommandPalette, type PaletteRecord } from "./command-palette";
-import { EditFoodDialog } from "./edit-food-dialog";
 import { TargetsDialog } from "./targets-dialog";
 import { SupplementsDialog } from "./supplements-dialog";
 import { WearablesDialog } from "./wearables-dialog";
@@ -51,7 +53,7 @@ const dateKey = "nouri.selectedDate";
 
 const now = () => localDate(new Date());
 
-type View = "today" | "meals" | "workouts" | "overview" | "progress" | "review";
+type View = "account" | "today" | "meals" | "workouts" | "overview" | "progress" | "review";
 
 function MealsIcon({ active }: { active: boolean }) {
   return (
@@ -83,10 +85,39 @@ function MealsIcon({ active }: { active: boolean }) {
   );
 }
 
+function AccountMenu() {
+  const { user } = useUser();
+  const { signOut } = useClerk();
+
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="rounded-full" aria-label="Open user menu">
+          {user ? <img src={user.imageUrl} alt="" className="size-7 rounded-full" /> : <UserRound />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="truncate">{user?.primaryEmailAddress?.emailAddress ?? user?.fullName}</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/account"><UserRound /> Manage account</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => void downloadAccountExport().catch((failure: Error) => toast.error(failure.message))}>
+          <Download /> Download my data
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => void signOut()}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function useView(): View {
   const path = useLocation({ select: (location) => location.pathname });
 
-  return path.startsWith("/meals") ? "meals" : path.startsWith("/workouts") ? "workouts" : path === "/overview" ? "overview" : path === "/progress" ? "progress" : path === "/review" ? "review" : "today";
+  return path === "/account" ? "account" : path.startsWith("/meals") ? "meals" : path.startsWith("/workouts") ? "workouts" : path === "/overview" ? "overview" : path === "/progress" ? "progress" : path === "/review" ? "review" : "today";
 }
 
 export function Dashboard() {
@@ -114,19 +145,16 @@ export function Dashboard() {
     setStoredDate(search.date);
   }, [search.date]);
 
-  const [palette, setPalette] = useState<"root" | "food" | null>(null);
+  const [panel, setPanel] = useState<{ origin: "header" | "journal"; record?: PaletteRecord } | null>(null);
   const path = useLocation({ select: (location) => location.pathname });
   const training = view === "workouts" || view === "progress";
   const health = view === "overview" || reviewing;
 
-  type Panel = PaletteRecord | { foodId: string };
-
-  const [panel, setPanel] = useState<Panel | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  useEffect(() => { setPanel(null); }, [path, date]);
+  useEffect(() => { setPanel(null); }, [path, date, search.settings]);
 
-  function togglePanel(name: Panel) {
-    return (open: boolean) => setPanel((current) => open ? name : current === name ? null : current);
+  function toggleLog(origin: "header" | "journal") {
+    setPanel((current) => current?.origin === origin ? null : { origin });
   }
 
   const journal = useJournal();
@@ -176,7 +204,7 @@ export function Dashboard() {
     function keyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      setPalette((current) => current ? null : "root");
+      setPanel((current) => current ? null : { origin: "header" });
     }
 
     window.addEventListener("keydown", keyDown);
@@ -184,12 +212,28 @@ export function Dashboard() {
     return () => window.removeEventListener("keydown", keyDown);
   }, []);
 
-  function saveRecord(command: RecordCommand, label: string) {
-    journal.create.mutate({ ...command, label, signature: `${command.path} ${JSON.stringify(command.input)}`, onSaved: () => setPanel((current) => current === panel ? null : current) });
+  function closePanel() {
+    setPanel((current) => current === panel ? null : current);
   }
 
+  function saveRecord(command: RecordCommand, label: string) {
+    journal.create.mutate({ ...command, label, signature: `${command.path} ${JSON.stringify(command.input)}`, onSaved: closePanel });
+  }
+
+  const logger = panel && (
+    <div className="log-panel">
+      {panel.record === "workout" ? (
+        <WorkoutDialog onClose={closePanel} date={date} pending={journal.create.isPending} onSave={(input) => saveRecord({ path: recordPaths.workout, input }, "Workout")} />
+      ) : panel.record === "sleep" ? (
+        <SleepDialog onClose={closePanel} date={date} pending={journal.create.isPending} onSave={(input) => saveRecord({ path: recordPaths.sleep, input }, "Sleep")} />
+      ) : (
+        <CommandPalette startFood={panel.origin === "journal"} close={closePanel} date={date} isToday={isToday} onOpenRecord={(record) => setPanel({ ...panel, record })} onOpenSetting={openSettings} />
+      )}
+    </div>
+  );
+
   return (
-    <dashboardPageContext.Provider value={{ date, isToday, onLogFood: () => setPalette("food"), onEditFood: (entry) => setPanel({ foodId: entry.id }), onSaveMeal: () => void navigate({ to: "/meals/new", search: { date } }), foodDelete, journal, onManageSupplements: () => openSettings("supplements"), onCustomizeCards: () => openSettings("cards") }}>
+    <dashboardPageContext.Provider value={{ date, isToday, foodPanel: panel?.origin === "journal" ? logger : null, onLogFood: () => toggleLog("journal"), onSaveMeal: () => void navigate({ to: "/meals/new", search: { date } }), foodDelete, journal, onManageSupplements: () => openSettings("supplements"), onCustomizeCards: () => openSettings("cards") }}>
     <header className="masthead">
       <div className="masthead-inner">
         <span className="wordmark"><UtensilsCrossed size={21} strokeWidth={2.5} />Nouri</span>
@@ -220,7 +264,7 @@ export function Dashboard() {
               Health
             </Link>
         </nav>
-        <Button className="log-launcher" aria-keyshortcuts="Control+K Meta+K" onClick={() => setPalette("root")}>
+        <Button className="log-launcher" aria-label="Log" aria-keyshortcuts="Control+K Meta+K" aria-expanded={panel?.origin === "header"} onClick={() => toggleLog("header")}>
           <Plus /> Log <kbd>{navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}</kbd>
         </Button>
         {section ? (
@@ -244,20 +288,12 @@ export function Dashboard() {
             </PopoverContent>
           </Popover>
         )}
-            <UserButton>
-              <UserButton.MenuItems>
-                <UserButton.Action
-                  label="Download my data"
-                  labelIcon={<Download size={16} />}
-                  onClick={() => void downloadAccountExport().catch((failure: Error) => toast.error(failure.message))}
-                />
-              </UserButton.MenuItems>
-            </UserButton>
+        <AccountMenu />
       </div>
     </header>
       <main {...stylex.props(styles.mainArea)}>
         <div {...stylex.props(styles.pageContent)}>
-          <CommandPalette open={palette !== null} startFood={palette === "food"} onOpenChange={(open) => setPalette(open ? "root" : null)} date={date} isToday={isToday} onOpenRecord={(record) => { if (section) closeSettings(); setPanel(record); }} onOpenSetting={openSettings} />
+          {panel?.origin === "header" && logger}
           {section && (
             <SettingsPage section={section} change={openSettings} back={closeSettings}>
               {section === "targets" && <TargetsDialog onSaved={closeSettings} />}
@@ -269,9 +305,6 @@ export function Dashboard() {
           )}
           <div hidden={Boolean(section)}>
             {workout.session && view !== "workouts" && <ResumeBar session={workout.session} shell />}
-            <EditFoodDialog date={date} entryId={panel instanceof Object ? panel.foodId : null} onClose={() => setPanel((current) => current === panel ? null : current)} />
-            <WorkoutDialog open={panel === "workout"} onOpenChange={togglePanel("workout")} date={date} pending={journal.create.isPending} onSave={(input) => saveRecord({ path: recordPaths.workout, input }, "Workout")} />
-            <SleepDialog open={panel === "sleep"} onOpenChange={togglePanel("sleep")} date={date} pending={journal.create.isPending} onSave={(input) => saveRecord({ path: recordPaths.sleep, input }, "Sleep")} />
             {(health || path === "/workouts" || view === "progress") && (
               <nav className="subnav" aria-label={health ? "Health views" : "Workout views"}>
                 {health ? <>
