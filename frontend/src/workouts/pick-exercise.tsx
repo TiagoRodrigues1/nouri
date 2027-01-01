@@ -17,5 +17,5 @@ export function PickExercise({ target, onClose, date, onAdd, onReplace }: PickEx
     else if (target) onReplace(target.exerciseId, name);
   }
 
-  return <ExercisePicker open={target !== null} onOpenChange={(open) => { if (!open) onClose(); }} date={date} onPick={pick} />;
+  return <ExercisePicker onClose={onClose} date={date} onPick={pick} />;
 }

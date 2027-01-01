@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Unplug } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./components/ui/dialog";
+import { InlinePanel } from "./inline-panel";
 import { disconnectAssistant, getAssistants, type Assistant } from "./lib/api";
 import { styles as formStyles } from "./form-styles";
 import { styles as overviewStyles } from "./overview-styles";
@@ -27,7 +27,7 @@ export function AssistantsDialog() {
   const client = useQueryClient();
   // An assistant connects from outside the page, so every opening reads the list afresh.
   const assistants = useQuery({ queryKey: ["assistants"], queryFn: getAssistants, staleTime: 0 });
-  const [confirming, setConfirming] = useState<Assistant | null>(null);
+  const [confirming, setConfirming] = useState<string | null>(null);
 
   const disconnect = useMutation({
     mutationFn: (assistant: Assistant) => disconnectAssistant(assistant.clientId),
@@ -52,8 +52,8 @@ export function AssistantsDialog() {
           <section key={assistant.clientId} {...stylex.props(styles.assistant)} aria-label={nameOf(assistant)}>
             <div {...stylex.props(styles.header)}>
               <h3 {...stylex.props(styles.name)}><Bot size={16} /> {nameOf(assistant)}</h3>
-              {assistant.revocable && (
-                <Button size="sm" variant="ghost" disabled={disconnect.isPending} onClick={() => setConfirming(assistant)}>
+              {assistant.revocable && confirming !== assistant.clientId && (
+                <Button size="sm" variant="ghost" disabled={disconnect.isPending} onClick={() => setConfirming(assistant.clientId)}>
                   <Unplug size={15} /> Disconnect
                 </Button>
               )}
@@ -67,25 +67,22 @@ export function AssistantsDialog() {
               <Stat label="Connected" value={when.format(new Date(assistant.connectedAt))} />
               <Stat label="Last used" value={when.format(new Date(assistant.lastUsedAt))} />
             </div>
+            {assistant.revocable && confirming === assistant.clientId && (
+              <InlinePanel title={`Disconnect ${nameOf(assistant)}?`} onClose={() => setConfirming(null)}>
+                <p {...stylex.props(formStyles.dialogDescription)}>
+                  It can no longer read or change your journal. What it already logged stays. To use it again, connect it from the assistant and approve it once more.
+                </p>
+                <div {...stylex.props(overviewStyles.actions)}>
+                  <Button variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
+                  <Button variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(assistant)}>
+                    {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
+                  </Button>
+                </div>
+              </InlinePanel>
+            )}
           </section>
         ))}
       </div>
-      <Dialog open={confirming !== null} onOpenChange={(next) => !next && setConfirming(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Disconnect {confirming && nameOf(confirming)}?</DialogTitle>
-            <DialogDescription>
-              It can no longer read or change your journal. What it already logged stays. To use it again, connect it from the assistant and approve it once more.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirming(null)}>Cancel</Button>
-            <Button variant="destructive" disabled={disconnect.isPending} onClick={() => confirming && disconnect.mutate(confirming)}>
-              {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

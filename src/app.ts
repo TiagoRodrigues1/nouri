@@ -110,7 +110,7 @@ export function createApp(db: AppDatabase, identity: Identity, packagedFoods: Pa
     }
   }
 
-  for (const path of ["/", "/food", "/meals", "/meals/*", "/workouts", "/workouts/*", "/overview", "/progress", "/review"]) {
+  for (const path of ["/", "/account", "/food", "/meals", "/meals/*", "/workouts", "/workouts/*", "/overview", "/progress", "/review"]) {
     app.get(path, async () => new Response(await indexPage(), {
       headers: { ...pageHeaders, "Content-Type": "text/html; charset=utf-8" },
     }));

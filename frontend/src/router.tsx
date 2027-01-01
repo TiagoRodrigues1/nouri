@@ -5,6 +5,7 @@ import {
   lazyRouteComponent,
   redirect,
 } from "@tanstack/react-router";
+import { UserProfile } from "@clerk/react";
 import { z } from "zod";
 import { reviewRangeSchema } from "../../src/review/contract";
 import { settings } from "./settings";
@@ -63,6 +64,12 @@ const reviewRoute = createRoute({
   component: lazyRouteComponent(() => import("./review"), "Review"),
 });
 
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/account",
+  component: () => <UserProfile routing="hash" />,
+});
+
 const mealsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/meals",
@@ -108,7 +115,7 @@ const sessionRoute = createRoute({
 });
 
 export const router = createRouter({
-  routeTree: rootRoute.addChildren([dayLayoutRoute.addChildren([todayRoute, overviewRoute, progressRoute, reviewRoute]), mealsRoute, newMealRoute, mealRoute, workoutsRoute, newRoutineRoute, routineRoute, sessionRoute, foodRoute]),
+  routeTree: rootRoute.addChildren([dayLayoutRoute.addChildren([todayRoute, overviewRoute, progressRoute, reviewRoute]), mealsRoute, newMealRoute, mealRoute, workoutsRoute, newRoutineRoute, routineRoute, sessionRoute, foodRoute, accountRoute]),
 });
 
 declare module "@tanstack/react-router" {

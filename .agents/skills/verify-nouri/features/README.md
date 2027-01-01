@@ -10,7 +10,7 @@ This index is the maintained list of Nouri's user paths. Read the relevant file 
 - The header date is a shadcn date picker, not a text input. Choose the `Choose log date` button (`Choose the last day of the range` on Review), use `Go to the Previous Month` or `Go to the Next Month` if needed, then choose the day button, named like `Friday, September 25th, 2026`. To return to the current date, use the popover's `Today` button (match it exactly; the calendar's current day is named `Today, Friday, …`).
 - The chosen date sticks for the browser tab. The navigation `Today` link opens My Day on that remembered date, not on today, so check the `h1` reads `Today` before a recipe that says to stay on today's date.
 - `Log` and `Ctrl+K` open the command palette, where every record is logged (see [command-palette.md](command-palette.md)). Its search is `getByRole("combobox")` and its choices are `option`s.
-- Use the main navigation for `Today`, `Meals`, `Workouts` (Routines and Progress), and `Health` (Overview and Review). Open `Settings` for Targets, Supplements, Cards, Wearables, Assistants, or the theme switch. Settings sections replace the page until you choose `Back`. At phone width, check the six launcher tiles in the Log sheet.
+- Use the main navigation for `Today`, `Meals`, `Workouts` (Routines and Progress), and `Health` (Overview and Review). Open `Settings` for Targets, Supplements, Cards, Wearables, Assistants, or the theme switch. Settings sections replace the page until you choose `Back`. At phone width, check the six launcher tiles in the Log panel.
 - Keep screenshots and redacted snapshots in `/tmp/nouri-verification-evidence/$RUN_ID`.
 
 ## Proof rules
@@ -36,9 +36,9 @@ This index is the maintained list of Nouri's user paths. Read the relevant file 
 - [Edit a food](edit.md): clickable food rows, catalog amount, manual fields and time, revision conflict.
 - [Log water](water.md): preset and custom amounts, daily total, remove a drink.
 - [Overview](overview.md): Health → Overview, category tabs, measurements and editing them, workouts, sleep, progress photos, deletion.
-- [Exercise library](exercise-library.md): picker in the workout dialog, search and muscle and equipment filters, Recent group, create and delete a custom exercise.
+- [Exercise library](exercise-library.md): picker in the workout form, search and muscle and equipment filters, Recent group, create and delete a custom exercise.
 - [Workout routines](workouts.md): Workouts → Routines, routine editor with rep targets, live workout with PREVIOUS and done sets, resume bar, Finish into an ordinary strength workout, body map.
-- [Workout progress](progress.md): last-time line and Repeat in the workout dialog, Workouts → Progress with exercise picker, chart, and sessions, links from Overview exercise names.
+- [Workout progress](progress.md): last-time line and Repeat in the workout form, Workouts → Progress with exercise picker, chart, and sessions, links from Overview exercise names.
 - [Review](review.md): Health → Review, range picker (7 days to 3 months), weight chart, review table with blank unrecorded days and recorded-day counts, day links into Today and Overview, Back, range arrows.
 - [Wearable import](wearables.md): Settings → Wearables, not-set-up state, fixture-backed Connect, imported sleep, workouts, and daily activity, repeat sync, disconnect, forged callback.
 - [Customize My Day cards](cards.md): show, hide, reorder, save, reload, and restore defaults.

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Command as CommandPrimitive } from "cmdk";
-import { Dialog as DialogPrimitive } from "radix-ui";
+import { InlinePanel } from "./inline-panel";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -34,7 +34,6 @@ import { styles } from "./palette-styles";
 import { BarcodeScanner } from "./barcode-scanner";
 import { Button } from "./components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from "./components/ui/command";
-import { DialogOverlay, DialogPortal } from "./components/ui/dialog";
 import { Input } from "./components/ui/input";
 import { Kbd } from "./components/ui/kbd";
 import { Label } from "./components/ui/label";
@@ -56,7 +55,7 @@ import { useLogFoods, useRecentFoods } from "./lib/use-recent-foods";
 import { useLogMeal, useSavedMeals } from "./lib/use-saved-meals";
 import { useRoutines } from "./lib/routines";
 import { useWorkoutSession } from "./lib/use-workout-session";
-import { useKeyboardInset, usePhone } from "./lib/use-phone";
+import { usePhone } from "./lib/use-phone";
 import { useJournal } from "./overview/use-journal";
 import { recordPaths } from "../../src/journal/paths";
 import { isBarcode, isUserAdded, maxBatchFoods, recordedFood, totalNutrients, type FoodInput } from "../../src/food/contract";
@@ -80,8 +79,7 @@ export type PaletteRecord = "sleep" | "workout";
 
 type CommandPaletteProps = {
   startFood: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  close: () => void;
   date: string;
   isToday: boolean;
   onOpenRecord: (kind: PaletteRecord) => void;
@@ -117,61 +115,38 @@ const placeholders: Record<Step["kind"], string> = {
 
 const foodsLabel = (count: number) => `${count} ${count === 1 ? "food" : "foods"}`;
 
-// One keyboard entry point for logging and moving around: Ctrl+K, or the + Log button. It floats over the page
-// without dimming it, so the day stays in view while logging. On phones it is a sheet from the bottom, over a
-// dimmed page, that starts from big buttons rather than a search.
-export function CommandPalette({ open, onOpenChange, ...props }: CommandPaletteProps) {
-  // The open step's way back, so Escape leaves a step before it closes the palette.
+// Mounted next to the button that opened it. Escape backs out of a step before closing the panel.
+export function CommandPalette({ close, ...props }: CommandPaletteProps) {
   const back = useRef<(() => boolean) | null>(null);
   const phone = usePhone();
-  const keyboard = useKeyboardInset();
-  const sheet = useRef<HTMLDivElement>(null);
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPortal>
-        <DialogOverlay className="bg-transparent max-[680px]:bg-black/40 supports-backdrop-filter:backdrop-blur-none" />
-        <DialogPrimitive.Content
-          ref={sheet}
-          {...stylex.props(styles.palette, styles.keyboardInset(`${keyboard}px`))}
-          aria-describedby={undefined}
-          // Focusing the search would raise a phone's keyboard over the buttons, so the sheet itself takes focus.
-          onOpenAutoFocus={(event) => {
-            if (!phone) return;
-            event.preventDefault();
-            sheet.current?.focus();
-          }}
-          onKeyDownCapture={(event) => {
-            if (event.altKey && event.code === "KeyT" && !phone) {
-              const field = sheet.current?.querySelector<HTMLInputElement>("#palette-time");
+    <InlinePanel title="Log or go to" onClose={close} focusSearch={!phone}>
+      <div
+        data-log-palette=""
+        {...stylex.props(styles.palette)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && !event.defaultPrevented && back.current?.()) event.preventDefault();
 
-              if (field) {
-                event.preventDefault();
-                field.focus();
-                field.select();
-              }
-            }
-          }}
-          onEscapeKeyDown={(event) => {
-            if (event.target instanceof HTMLInputElement && event.target.id === "palette-time") {
+          if (event.altKey && event.code === "KeyT" && !phone) {
+            const field = event.currentTarget.querySelector<HTMLInputElement>("#palette-time");
+
+            if (field) {
               event.preventDefault();
-
-              return;
+              event.stopPropagation();
+              field.focus();
+              field.select();
             }
-
-            if (back.current?.()) event.preventDefault();
-          }}
-        >
-          <DialogPrimitive.Title className="sr-only">Log or go to</DialogPrimitive.Title>
-          <div {...stylex.props(styles.grab)} aria-hidden />
-          <PaletteBody {...props} back={back} close={() => onOpenChange(false)} />
-        </DialogPrimitive.Content>
-      </DialogPortal>
-    </DialogPrimitive.Root>
+          }
+        }}
+      >
+        <PaletteBody {...props} back={back} close={close} />
+      </div>
+    </InlinePanel>
   );
 }
 
-type BodyProps = Omit<CommandPaletteProps, "open" | "onOpenChange"> & { back: RefObject<(() => boolean) | null>; close: () => void };
+type BodyProps = CommandPaletteProps & { back: RefObject<(() => boolean) | null> };
 
 // Mounts with the palette, so each opening starts at the root, at the current time, with nothing ticked.
 function PaletteBody({ startFood, date, isToday, onOpenRecord, onOpenSetting, back, close }: BodyProps) {
@@ -514,6 +489,16 @@ function PaletteHeader({ stack, query, bottom, autoFocus, onQueryChange, onBack,
   onJump: (depth: number) => void;
 }) {
   const step = stack.at(-1) ?? { kind: "root" };
+  const search = useRef<HTMLInputElement>(null);
+  const header = useRef<HTMLDivElement>(null);
+
+  // The panel handles initial focus. Later steps remount this input as the search changes.
+  useEffect(() => {
+    if (document.activeElement !== document.body) return;
+    const target = autoFocus && search.current ? search.current : header.current;
+
+    target?.focus({ preventScroll: !autoFocus });
+  }, [autoFocus, step.kind]);
 
   function keyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Backspace" && query === "" && stack.length > 1) {
@@ -523,7 +508,7 @@ function PaletteHeader({ stack, query, bottom, autoFocus, onQueryChange, onBack,
   }
 
   return (
-    <div {...stylex.props(styles.header, bottom && styles.headerBottom)}>
+    <div ref={header} tabIndex={-1} {...stylex.props(styles.header, bottom && styles.headerBottom)}>
       {stack.length > 1 ? (
         <Button type="button" variant="ghost" size="icon-sm" {...stylex.props(styles.backButton)} aria-label="Back" title="Back (Esc)" onClick={onBack}>
           <ArrowLeft size={16} />
@@ -553,7 +538,7 @@ function PaletteHeader({ stack, query, bottom, autoFocus, onQueryChange, onBack,
           onKeyDown={keyDown}
           placeholder={bottom ? "Search, or type “weight 82.4”" : placeholders[step.kind]}
           aria-label={placeholders[step.kind]}
-          autoFocus={autoFocus}
+          ref={search}
         />
       )}
     </div>

@@ -39,6 +39,7 @@ export const styles = stylex.create({
   },
   // Rows are 1px tall and each card spans its own height plus the gap, so a card fills in under the shortest column.
   masonry: { gridAutoRows: 1, rowGap: 0 },
+  expanded: { gridColumn: "1 / -1", minWidth: 0 },
   masonryItem: { alignSelf: "start" },
   card: { display: "flex", flexDirection: "column", gap: 0 },
   cardBody: { display: "grid", gap: 10, padding: "18px 18px 14px", flexGrow: 1 },
@@ -68,10 +69,10 @@ export const styles = stylex.create({
     borderTopWidth: 1, borderTopStyle: "solid", borderTopColor: colors.border,
     backgroundColor: colors.sidebar,
   },
-  daily: { display: "flex", alignItems: "center", gap: 8, fontSize: 13 },
+  daily: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 13 },
   dailyLabel: { cursor: "pointer", userSelect: "none" },
   dailyOn: { color: colors.meals, fontWeight: 600 },
-  startChoice: { display: "flex", justifyContent: "flex-end", gap: 8 },
+  startChoice: { display: "flex", flexWrap: "wrap", marginTop: 12, justifyContent: "flex-end", gap: 8 },
   empty: {
     display: "grid",
     justifyItems: "center",
@@ -92,7 +93,7 @@ export const styles = stylex.create({
     alignItems: "start",
     gridTemplateColumns: { default: "minmax(0, 1.15fr) minmax(0, 1fr)", "@media (max-width: 900px)": "minmax(0, 1fr)" },
   },
-  panel: { display: "grid", gap: 16, padding: 20 },
+  panel: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 16, padding: { default: 20, "@media (max-width: 440px)": 10 } },
   form: { display: "grid", gap: 18 },
   section: { display: "grid", gap: 8 },
   rowText: { minWidth: 0 },
@@ -148,7 +149,7 @@ export const styles = stylex.create({
   weekday: { width: 32 },
   weekdayOn: { backgroundColor: colors.meals, color: colors.primaryForeground, borderColor: colors.meals },
   hint: { margin: 0, color: colors.mutedForeground, fontSize: 12 },
-  actions: { display: "flex", alignItems: "center", gap: 8 },
+  actions: { display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 },
   spacer: { flexGrow: 1 },
   danger: { color: colors.destructive },
 });

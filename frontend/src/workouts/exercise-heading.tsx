@@ -1,4 +1,5 @@
 import * as stylex from "@stylexjs/stylex";
+import { useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { EllipsisVertical } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -13,6 +14,7 @@ type ExerciseHeadingProps = { name: string; onReplace: () => void; onRemove: () 
 
 // An exercise's muscle figure, name, muscle and equipment, and its menu.
 export function ExerciseHeading({ name, onReplace, onRemove, onMoveUp, onMoveDown }: ExerciseHeadingProps) {
+  const replacing = useRef(false);
   const library = useQuery(exerciseLibraryQueryOptions());
   const known = findExercise(library.data, name);
   const detail = known ? exerciseDetail(known) : null;
@@ -24,16 +26,22 @@ export function ExerciseHeading({ name, onReplace, onRemove, onMoveUp, onMoveDow
         {name}
         {detail && <span {...stylex.props(styles.exerciseDetail)}>{detail}</span>}
       </h2>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" size="icon-sm" aria-label={`${name} options`}>
             <EllipsisVertical size={16} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" onCloseAutoFocus={() => {
+          // Wait for the menu to return focus to its button before focusing the inline picker.
+          if (replacing.current) {
+            replacing.current = false;
+            onReplace();
+          }
+        }}>
           <DropdownMenuItem disabled={!onMoveUp} onSelect={() => onMoveUp?.()}>Move up</DropdownMenuItem>
           <DropdownMenuItem disabled={!onMoveDown} onSelect={() => onMoveDown?.()}>Move down</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onReplace}>Replace exercise</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => { replacing.current = true; }}>Replace exercise</DropdownMenuItem>
           <DropdownMenuItem variant="destructive" onSelect={onRemove}>Remove exercise</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

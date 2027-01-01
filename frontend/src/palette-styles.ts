@@ -4,42 +4,16 @@ import { colors } from "./theme.stylex";
 const phone = "@media (max-width: 680px)";
 
 export const styles = stylex.create({
-  // Floats near the top without dimming the page, so the day stays readable while logging. Phones get a sheet
-  // from the bottom, kept above the on-screen keyboard.
   palette: {
-    position: "fixed",
-    zIndex: 50,
-    top: { default: "12vh", [phone]: "auto" },
-    bottom: { default: "auto", [phone]: "var(--keyboard-inset, 0px)" },
-    left: { default: "50%", [phone]: 0 },
-    transform: { default: "translateX(-50%)", [phone]: "none" },
-    width: { default: "min(600px, calc(100% - 2rem))", [phone]: "100%" },
-    maxHeight: { default: "none", [phone]: "calc(100dvh - 24px - var(--keyboard-inset, 0px))" },
     display: "flex",
     flexDirection: "column",
     overflow: "hidden",
     backgroundColor: colors.popover,
     color: colors.foreground,
     borderWidth: 1,
-    borderBottomWidth: { default: 1, [phone]: 0 },
     borderStyle: "solid",
     borderColor: colors.border,
-    borderRadius: { default: 12, [phone]: "18px 18px 0 0" },
-    paddingBottom: { default: 0, [phone]: "env(safe-area-inset-bottom)" },
-    boxShadow: "var(--floating-shadow, 0 12px 40px rgba(39, 52, 59, .18), 0 1px 2px rgba(0, 0, 0, .05))",
-    outline: "none",
-  },
-  // How much of the screen the on-screen keyboard covers, which the phone sheet sits above.
-  keyboardInset: (inset: string) => ({ "--keyboard-inset": inset }),
-  // The sheet's handle, which only says it is a sheet.
-  grab: {
-    display: { default: "none", [phone]: "block" },
-    flexShrink: 0,
-    width: 36,
-    height: 4,
-    margin: "8px auto 2px",
-    borderRadius: 2,
-    backgroundColor: colors.input,
+    borderRadius: 12,
   },
   command: {
     flex: { default: "none", [phone]: "0 1 auto" },
@@ -68,7 +42,7 @@ export const styles = stylex.create({
   },
   // A long list, such as the food search, takes most of a phone's height so it does not jump as results arrive.
   tall: {
-    height: { default: "auto", [phone]: "85dvh" },
+    height: { default: "auto", [phone]: "min(65dvh, 550px)" },
   },
   headerIcon: {
     color: colors.mutedForeground,
@@ -119,7 +93,7 @@ export const styles = stylex.create({
     color: colors.mutedForeground,
   },
   list: {
-    maxHeight: { default: 380, [phone]: "none" },
+    maxHeight: { default: 380, [phone]: "55dvh" },
     flex: { default: "none", [phone]: "1 1 auto" },
     minHeight: 0,
     padding: "4px 6px",

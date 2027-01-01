@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link2, RefreshCw, Unplug } from "lucide-react";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "./components/ui/dialog";
+import { InlinePanel } from "./inline-panel";
 import { importKindNames, importKinds, type ConnectionStatus } from "./lib/api";
 import type { useConnection } from "./lib/use-connection";
 import { connectionBadges, countOf, lastSync, listCounts, listOr, providerDetails } from "./lib/wearables";
@@ -102,7 +102,7 @@ function ProviderPanel({ connection }: { connection: ReturnType<typeof useConnec
                 <RefreshCw size={15} /> {sync.isPending ? "Syncing…" : "Sync now"}
               </Button>
             );
-            case "disconnect": return (
+            case "disconnect": return confirming ? null : (
               <Button key={action} size="sm" variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
                 <Unplug size={15} /> Disconnect
               </Button>
@@ -110,22 +110,19 @@ function ProviderPanel({ connection }: { connection: ReturnType<typeof useConnec
           }
         })}
       </div>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Disconnect {name}?</DialogTitle>
-            <DialogDescription>
-              Nouri revokes its access and removes what it imported: {data ? listCounts(data.imported) : "nothing"}. Your data stays in {name}, and what you logged by hand stays in Nouri.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
+      {confirming && actions?.includes("disconnect") && (
+        <InlinePanel title={`Disconnect ${name}?`} onClose={() => setConfirming(false)}>
+          <p {...stylex.props(formStyles.dialogDescription)}>
+            Nouri revokes its access and removes what it imported from {name} ({data ? listCounts(data.imported) : "nothing"}). Your data stays in {name}, and what you logged by hand stays in Nouri.
+          </p>
+          <div {...stylex.props(overviewStyles.actions)}>
             <Button variant="outline" onClick={() => setConfirming(false)}>Cancel</Button>
             <Button variant="destructive" disabled={disconnect.isPending} onClick={() => disconnect.mutate(undefined, { onSettled: () => setConfirming(false) })}>
               {disconnect.isPending ? "Disconnecting…" : "Disconnect"}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </div>
+        </InlinePanel>
+      )}
     </section>
   );
 }

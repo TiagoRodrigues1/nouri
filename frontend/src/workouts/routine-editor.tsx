@@ -87,14 +87,24 @@ function BackLink() {
   );
 }
 
-function RoutineEditor({ routine }: { routine: Routine | null }) {
+export function RoutineEditor({ routine, onClose }: { routine: Routine | null; onClose?: () => void }) {
   const navigate = useNavigate();
-  const toList = () => void navigate({ to: "/workouts" });
+  const toList = onClose ?? (() => void navigate({ to: "/workouts" }));
   const save = useSaveRoutine(toList);
   const remove = useDeleteRoutine(toList);
   const [name, setName] = useState(routine?.name ?? "");
   const [exercises, setExercises] = useState(() => draftExercises(routine));
   const [picking, setPicking] = useState<PickTarget | null>(null);
+
+  const picker = (
+    <PickExercise
+      target={picking}
+      onClose={() => setPicking(null)}
+      date={localDate(new Date())}
+      onAdd={(name) => setExercises((current) => appendExercise(current, { id: crypto.randomUUID(), name, sets: [draftSet("8-12"), draftSet("8-12"), draftSet("8-12")] }))}
+      onReplace={(exerciseId, name) => setExercises((current) => changeById(current, exerciseId, (exercise) => ({ ...exercise, name })))}
+    />
+  );
 
   // The browser checks the name and each rep target before this runs.
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -106,14 +116,15 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
 
   return (
     <>
-      <header {...stylex.props(pageStyles.header)}>
+      {!onClose && <header {...stylex.props(pageStyles.header)}>
         <h1 {...stylex.props(pageStyles.headline)}>{routine ? routine.name : "New routine"}</h1>
-      </header>
+      </header>}
       <p {...stylex.props(pageStyles.intro)}>Set a rep target per set, such as 8 or 8–12.</p>
-      <form {...stylex.props(styles.page)} onSubmit={submit}>
+      {/* The picker creates exercises in its own form. Associate routine fields with Save explicitly. */}
+      <div {...stylex.props(styles.page)}>
         <div>
           <Label {...stylex.props(formStyles.formLabel)} htmlFor="routine-name">Routine name</Label>
-          <Input id="routine-name" {...stylex.props(pageStyles.nameInput)} maxLength={80} placeholder="e.g. Push day" value={name} onChange={(event) => setName(event.target.value)} required />
+          <Input form="routine-form" id="routine-name" {...stylex.props(pageStyles.nameInput)} maxLength={80} placeholder="e.g. Push day" value={name} onChange={(event) => setName(event.target.value)} required />
         </div>
         {exercises.map((exercise, position) => (
           <Card key={exercise.id} {...stylex.props(styles.exerciseCard)}>
@@ -124,6 +135,7 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
               onMoveUp={position > 0 ? () => setExercises((current) => moveById(current, exercise.id, -1)) : null}
               onMoveDown={position < exercises.length - 1 ? () => setExercises((current) => moveById(current, exercise.id, 1)) : null}
             />
+            {picking?.kind === "replace" && picking.exerciseId === exercise.id && picker}
             <Table aria-label={`${exercise.name} sets`}>
               <TableHeader>
                 <TableRow>
@@ -141,6 +153,7 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
                       <TableCell {...stylex.props(styles.narrow, styles.setNumber)}>{index + 1}</TableCell>
                       <TableCell>
                         <Input
+                          form="routine-form"
                           inputMode="numeric"
                           aria-label={`${exercise.name} set ${index + 1} reps`}
                           aria-invalid={invalid}
@@ -183,7 +196,8 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
         <Button type="button" variant="outline" disabled={exercises.length >= maxRoutineExercises} onClick={() => setPicking({ kind: "add" })}>
           <Plus size={16} /> Add exercise
         </Button>
-        <div {...stylex.props(styles.actions)}>
+        {picking?.kind === "add" && picker}
+        <form id="routine-form" {...stylex.props(styles.actions)} onSubmit={submit}>
           {routine && (
             <Button type="button" variant="ghost" {...stylex.props(styles.danger)} disabled={remove.isPending} onClick={() => remove.mutate(routine)}>
               Delete routine
@@ -192,15 +206,8 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
           <span {...stylex.props(styles.spacer)} />
           <Button type="button" variant="outline" onClick={toList}>Cancel</Button>
           <Button type="submit" disabled={save.isPending || exercises.length === 0}>Save routine</Button>
-        </div>
-      </form>
-      <PickExercise
-        target={picking}
-        onClose={() => setPicking(null)}
-        date={localDate(new Date())}
-        onAdd={(name) => setExercises((current) => appendExercise(current, { id: crypto.randomUUID(), name, sets: [draftSet("8-12"), draftSet("8-12"), draftSet("8-12")] }))}
-        onReplace={(exerciseId, name) => setExercises((current) => changeById(current, exerciseId, (exercise) => ({ ...exercise, name })))}
-      />
+        </form>
+      </div>
     </>
   );
 }

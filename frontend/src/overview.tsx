@@ -6,7 +6,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "./components/ui/tabs";
 import { useTargetsQuery } from "./lib/use-targets";
 import { queryFallback, queryStatus } from "./query-status";
 import { MeasurementsSection } from "./overview/measurements";
-import { EditMeasurementDialog } from "./overview/edit-measurement-dialog";
 import { SleepSection } from "./overview/sleep";
 import { ActivitySection } from "./overview/activity";
 import { SectionSkeleton } from "./overview/shared";
@@ -63,7 +62,6 @@ async function thumbnailOf(file: File): Promise<Blob | null> {
 export function Overview() {
   const { date, journal } = useDashboardPage();
   const [tab, setTab] = useState<Tab>("all");
-  const [editingId, setEditingId] = useState<string | null>(null);
 
   const query = useQuery(overviewQueryOptions(date));
 
@@ -105,13 +103,13 @@ export function Overview() {
       />
     ),
     measurements: (
-      <MeasurementsSection
+      <MeasurementsSection key={date}
         date={date}
         measurements={data.measurements}
         weightGoalKg={targets?.weightKg ?? null}
         photos={data.photos}
         busy={busy}
-        onEdit={(entry) => setEditingId(entry.id)}
+        onSave={(entry, input, onSaved) => journal.update.mutate({ path: recordPaths.measurement, label: "Measurement", id: entry.id, revision: entry.revision, input, onSaved })}
         onDelete={remove(recordPaths.measurement, "Measurement")}
         onUpload={upload}
         onDeletePhoto={remove(recordPaths.photo, "Photo")}
@@ -150,13 +148,6 @@ export function Overview() {
           </>
         )}
       </Tabs>
-      <EditMeasurementDialog
-        date={date}
-        entryId={editingId}
-        pending={journal.update.isPending}
-        onSave={(entry, input) => journal.update.mutate({ path: recordPaths.measurement, label: "Measurement", id: entry.id, revision: entry.revision, input, onSaved: () => setEditingId(null) })}
-        onClose={() => setEditingId(null)}
-      />
     </>
   );
 }
